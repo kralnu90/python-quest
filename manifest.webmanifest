@@ -1,0 +1,18 @@
+{
+  "name": "Python Quest",
+  "short_name": "Python Quest",
+  "description": "Build a little JRPG with real Python, then play it. Part three of the Kralnu Games Python trilogy.",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d0b1f",
+  "theme_color": "#0d0b1f",
+  "categories": ["education", "games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

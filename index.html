@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Python Quest</title>
+<meta name="description" content="Part three of the Kralnu Games Python trilogy. Build a little JRPG one quest at a time with real Python: classes, inheritance, exceptions, testing, files and recursion. Finish it and the game you built is yours to play.">
+<meta name="theme-color" content="#0d0b1f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Python Quest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=JetBrains+Mono:wght@400;600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&display=swap">
+<style>
+/* One dark, starlit JRPG look in every mode: it's a retro game screen, so it doesn't follow light mode. */
+:root{color-scheme:dark;
+  --bg:#0d0b1f;--bg2:#17143a;--win1:#2b3cc0;--win2:#0f186a;--edge:#e9edff;--ink:#f4f6ff;--muted:#b3bcee;--dim:#7d86c4;
+  --gold:#f2c14e;--hp:#5fd38d;--mp:#6fb8ff;--bad:#ff7d8d;--ok:#7cf0a8;--code:#0a0a18;
+  --pix:"Press Start 2P",monospace;--vt:"VT323",monospace;--mono:"JetBrains Mono",ui-monospace,monospace;--body:"Nunito Sans",system-ui,sans-serif}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5;
+  background:radial-gradient(1200px 600px at 50% -200px,#2a2470 0%,transparent 60%),var(--bg);min-height:100vh;
+  padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(16px,env(safe-area-inset-left,0px))}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.app{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.win{background:linear-gradient(180deg,var(--win1),var(--win2));border:3px solid var(--edge);border-radius:10px;box-shadow:0 0 0 3px #05051a,0 10px 24px rgba(0,0,0,.4);padding:14px}
+.pixh{font-family:var(--pix);font-size:11px;letter-spacing:.04em;line-height:1.6;text-transform:uppercase}
+
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.brand{font-family:var(--pix);font-size:clamp(20px,6vw,30px);line-height:1.15;color:var(--ink);text-shadow:3px 3px 0 #3b1f8f}
+.brand em{font-style:normal;color:var(--gold)}
+.sub{font-family:var(--pix);font-size:10px;color:var(--muted);margin-top:8px}
+.purse{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.gil{font-family:var(--pix);font-size:16px;color:var(--gold)}
+.gil.bump{animation:bump .5s}
+@keyframes bump{40%{transform:scale(1.25)}}
+.expbar{width:120px;height:10px;border:2px solid var(--edge);border-radius:3px;background:#05051a;overflow:hidden}
+.expbar i{display:block;height:100%;background:linear-gradient(90deg,#7cf0a8,#f2c14e);width:0;transition:width .6s}
+.mini{background:none;border:0;color:var(--muted);font-size:12px;text-decoration:underline;padding:0}
+.trilogy{margin:0;font-size:13px;color:var(--muted)}
+.trilogy a{color:var(--gold)}
+
+.log{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:thin}
+.act{flex:0 0 auto;align-self:center;font-family:var(--pix);font-size:9px;color:var(--dim);padding:0 2px 0 8px;white-space:nowrap}
+.chip{flex:0 0 auto;display:flex;gap:6px;align-items:center;border:2px solid #39408c;background:#141a52;border-radius:8px;padding:7px 10px;font-size:13px;white-space:nowrap}
+.chip .n{font-family:var(--pix);font-size:9px;color:var(--muted)}
+.chip.done{border-color:#3d8f66}
+.chip.done::after{content:"✓";color:var(--ok);font-weight:700}
+.chip[aria-current="true"]{border-color:var(--gold);background:#232a7a}
+.chip:disabled{opacity:.4;cursor:not-allowed}
+.chip.bonus{border-color:var(--gold);color:var(--gold)}
+
+.scene{position:relative;border:3px solid var(--edge);border-radius:10px;overflow:hidden;box-shadow:0 0 0 3px #05051a;background:#000}
+.scene canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges}
+.scene .tag{position:absolute;left:10px;top:10px;font-family:var(--pix);font-size:9px;background:rgba(5,5,26,.75);border:2px solid var(--edge);border-radius:6px;padding:6px 8px}
+.scene .hud{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:6px;flex-wrap:wrap}
+.badge{background:rgba(5,5,26,.85);border:2px solid #4b55a8;border-radius:6px;padding:4px 7px;font-size:12px;line-height:1.3;max-width:100%}
+.badge span{display:block;color:var(--muted);font-size:11px}
+.badge b{font-family:var(--mono);font-weight:400;word-break:break-word}
+.badge.right{border-color:var(--ok)}
+.badge.wrong{border-color:var(--bad)}
+
+.bit{display:flex;gap:12px;align-items:flex-start}
+.bit canvas{flex:0 0 auto;width:56px;height:56px;image-rendering:pixelated;background:#05051a;border:2px solid var(--edge);border-radius:6px}
+.bit .who{font-family:var(--pix);font-size:9px;color:var(--gold);margin-bottom:6px}
+.bit p{margin:0;font-family:var(--vt);font-size:23px;line-height:1.15;min-height:2.3em}
+
+.sheet h2{font-family:var(--pix);font-size:16px;line-height:1.5;margin:6px 0 10px;color:var(--ink)}
+.boss{display:inline-block;margin-left:8px;font-size:9px;vertical-align:middle;background:var(--bad);color:#1a0508;border-radius:4px;padding:3px 6px}
+.qno{display:flex;justify-content:space-between;font-family:var(--pix);font-size:9px;color:var(--muted)}
+.tome{background:rgba(5,5,26,.55);border:2px dashed #6c76c9;border-radius:8px;padding:10px 12px;margin:0 0 12px}
+.tome .pixh{color:var(--gold);margin-bottom:6px;font-size:9px}
+.tome p{margin:0 0 8px;font-size:15px}
+.tome code,.brief code{font-family:var(--mono);font-size:.88em;background:rgba(5,5,26,.6);border-radius:4px;padding:1px 4px}
+.tome pre{margin:0;font-family:var(--mono);font-size:13px;background:var(--code);border-radius:6px;padding:10px;overflow-x:auto;color:#cfe3ff}
+.brief{margin:0 0 10px;font-size:16px}
+.tlabel{font-family:var(--pix);font-size:9px;color:var(--muted);margin:10px 0 6px}
+.target{margin:0;font-family:var(--mono);font-size:13px;background:var(--code);border:2px solid #3a428e;border-radius:6px;padding:10px;white-space:pre-wrap;color:var(--ok)}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.tags span{font-family:var(--mono);font-size:12px;border:1px solid #6c76c9;border-radius:999px;padding:2px 8px;color:var(--muted)}
+
+.bench{padding:0;overflow:hidden}
+.bench-head{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:2px solid #39408c;font-family:var(--mono);font-size:13px}
+.engine{color:var(--dim);font-size:11px;margin-left:6px}
+.linkbtn{background:none;border:0;color:var(--muted);text-decoration:underline;font-size:13px;padding:0}
+.editor{display:flex;background:var(--code);min-height:220px}
+.gutter{margin:0;padding:12px 8px;text-align:right;color:#4c5591;font-family:var(--mono);font-size:16px;line-height:1.5;user-select:none;overflow:hidden;min-width:2.6em}
+.gutter .e{color:#1a0508;background:var(--bad);border-radius:3px;padding:0 3px}
+#code{flex:1;border:0;outline:none;resize:vertical;background:transparent;color:#e7ecff;font-family:var(--mono);font-size:16px;line-height:1.5;padding:12px 10px;min-height:260px;white-space:pre;overflow-x:auto;tab-size:4}
+.keys{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;background:#0b1050;border-top:2px solid #39408c}
+.key{flex:0 0 auto;font-family:var(--mono);font-size:14px;background:#1a227a;border:2px solid #4b55a8;border-radius:6px;color:var(--ink);padding:6px 9px;min-width:36px}
+.actions{display:flex;gap:10px;padding:10px 12px;justify-content:flex-end;flex-wrap:wrap}
+.btn{font-family:var(--pix);font-size:11px;border:3px solid var(--edge);border-radius:8px;padding:12px 14px;background:#141a52;color:var(--ink);box-shadow:0 0 0 2px #05051a}
+.btn.go{background:var(--gold);color:#1d1508;border-color:#fff3c4}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+.console pre{margin:0;font-family:var(--mono);font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word;min-height:3em;max-height:420px;overflow:auto}
+.console .dim{color:var(--dim)}
+.console .err{color:var(--bad)}
+.console .ok{color:var(--ok)}
+.console .chain{color:#ffb38a}
+.note{margin:0 0 8px;font-size:14px;color:var(--muted)}
+
+.reward h3{font-family:var(--pix);font-size:13px;color:var(--gold);margin:0 0 10px}
+.reward p{margin:0 0 8px}
+.reward ul{margin:0 0 12px;padding-left:20px}
+.lvlup{font-family:var(--pix);font-size:11px;color:var(--ok);animation:blink 1s steps(2) 3}
+@keyframes blink{50%{opacity:0}}
+
+.bonus-card{display:flex;gap:14px;align-items:center}
+.bonus-card canvas{flex:0 0 auto;width:72px;height:72px;image-rendering:pixelated;border:2px solid var(--gold);border-radius:8px;background:#05051a}
+.bonus-card h3{font-family:var(--pix);font-size:12px;color:var(--gold);margin:0 0 6px;line-height:1.5}
+.bonus-card p{margin:0 0 8px;font-size:14px}
+.prog{height:10px;border:2px solid var(--edge);border-radius:3px;background:#05051a;overflow:hidden;margin-bottom:8px}
+.prog i{display:block;height:100%;background:var(--gold)}
+
+.foot{font-size:12px;color:var(--dim);text-align:center;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.foot button{background:none;border:0;color:var(--dim);text-decoration:underline;font-size:12px;padding:2px}
+
+/* ---------- bonus game ---------- */
+.game{position:fixed;inset:0;z-index:50;background:#05051a;display:flex;flex-direction:column;align-items:center;overflow-y:auto;
+  padding:calc(env(safe-area-inset-top,0px) + 8px) max(10px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 12px) max(10px,env(safe-area-inset-left,0px))}
+.gwrap{width:100%;max-width:720px;display:flex;flex-direction:column;gap:10px}
+.gtop{display:flex;justify-content:space-between;align-items:center}
+.gtop b{font-family:var(--pix);font-size:12px;color:var(--gold)}
+.gscreen{position:relative;border:3px solid var(--edge);border-radius:10px;overflow:hidden;box-shadow:0 0 0 3px #000}
+.gscreen canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges}
+.gmsg{font-family:var(--vt);font-size:24px;line-height:1.15;min-height:3.6em}
+.gmsg div{min-height:1.15em}
+.grow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:520px){.grow{grid-template-columns:1fr}}
+.gparty{font-family:var(--vt);font-size:21px;line-height:1.1}
+.gp{display:grid;grid-template-columns:5.5em 1fr;gap:2px 8px;align-items:center;padding:3px 4px;border-radius:5px}
+.gp.turn{background:rgba(242,193,78,.18);outline:2px solid var(--gold)}
+.gp.down{opacity:.45}
+.bars{display:flex;flex-direction:column;gap:3px}
+.bar{height:8px;background:#05051a;border:1px solid #6c76c9;border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;transition:width .4s}
+.bar.h i{background:var(--hp)}.bar.m i{background:var(--mp)}
+.nums{font-size:17px;color:var(--muted)}
+.gcmds{display:flex;flex-wrap:wrap;gap:8px}
+.gcmds button{font-family:var(--pix);font-size:10px;background:#141a52;border:3px solid var(--edge);border-radius:8px;padding:12px 10px;color:var(--ink);flex:1 1 30%;min-width:90px}
+.gcmds button:disabled{opacity:.45}
+.gcmds .sel{background:var(--gold);color:#1d1508}
+.ghint{font-family:var(--vt);font-size:20px;color:var(--muted);margin:0 0 6px}
+.gpieces{font-size:14px;margin:0 auto;padding-left:18px;text-align:left;max-width:360px;list-style:none}
+.gpieces li{margin:2px 0}
+.gpieces .y{color:var(--ok)}.gpieces .f{color:var(--gold)}
+.gtitle{text-align:center}
+.gtitle h2{font-family:var(--pix);font-size:clamp(18px,5vw,26px);color:var(--gold);text-shadow:3px 3px 0 #7a1f1f;margin:6px 0 10px;line-height:1.3}
+.gtitle p{margin:0 0 10px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <div>
+      <div class="brand">PYTHON <em>QUEST</em></div>
+      <div class="sub"><span id="lvl">Lv 1</span> · <span id="actName">Act 1</span></div>
+    </div>
+    <div class="purse">
+      <span class="gil" id="gil">0 G</span>
+      <div class="expbar" title="Experience to next level"><i id="exp"></i></div>
+      <button class="mini" id="soundBtn" type="button">Sound on</button>
+    </div>
+  </header>
+  <p class="trilogy">Part three of the trilogy. <a href="../kitchen-coder/">Python Kitchen</a> taught you to write code and <a href="../garage-code/">Garage Code</a> taught you to fix it. Now build a game with it, and play it at the end.</p>
+
+  <nav class="log" id="log" aria-label="Quest log"></nav>
+
+  <section class="scene" aria-label="The party">
+    <canvas id="sceneCv" width="320" height="110" role="img" aria-label="The party of three heroes"></canvas>
+    <div class="tag" id="sceneTag">ACT 1</div>
+    <div class="hud" id="hud" hidden></div>
+  </section>
+
+  <section class="win bit" aria-live="polite">
+    <canvas id="bitCv" width="16" height="16" aria-hidden="true"></canvas>
+    <div><div class="who">BIT · THE CARTRIDGE FAIRY</div><p id="bit"></p></div>
+  </section>
+
+  <section class="win sheet" aria-label="Quest">
+    <div class="qno"><span id="qno">QUEST 01</span><span id="qact">ACT 1</span></div>
+    <h2 id="qTitle"></h2>
+    <div class="tome" id="tome"><div class="pixh">Tome · <span id="tTitle"></span></div><p id="tBody"></p><pre id="tEx"></pre></div>
+    <p class="brief" id="brief"></p>
+    <div class="tlabel" id="targetLabel">THE GAME SHOULD PRINT</div>
+    <pre class="target" id="target"></pre>
+    <div class="tags" id="tags"></div>
+  </section>
+
+  <section class="win bench" aria-label="Code">
+    <div class="bench-head"><span>quest.py <small class="engine" id="engine">Waking the engine…</small></span><button class="linkbtn" id="resetBtn" type="button">Reset code</button></div>
+    <div class="editor">
+      <pre class="gutter" id="gutter" aria-hidden="true">1</pre>
+      <textarea id="code" aria-label="Your Python code" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" wrap="off"></textarea>
+    </div>
+    <div class="keys" id="keys" aria-label="Code keys"></div>
+    <div class="actions">
+      <button class="btn" id="hintBtn" type="button">Ask Bit · 10 G</button>
+      <button class="btn go" id="runBtn" type="button" disabled>Run quest</button>
+    </div>
+  </section>
+
+  <section class="win console" aria-label="Console">
+    <div class="qno" style="margin-bottom:8px"><span>CONSOLE</span><span id="runs"></span></div>
+    <p class="note" id="engineNote" hidden></p>
+    <pre id="out" aria-live="polite"></pre>
+  </section>
+
+  <section class="win reward" id="reward" hidden></section>
+
+  <section class="win bonus-card" id="bonusCard">
+    <canvas id="crownCv" width="16" height="16" aria-hidden="true"></canvas>
+    <div style="flex:1">
+      <h3>Bonus · Ember Crown</h3>
+      <p id="bonusText">Finish all 20 quests and the JRPG you've been building becomes a real game, running on your own code.</p>
+      <div class="prog"><i id="bonusProg"></i></div>
+      <button class="btn go" id="bonusBtn" type="button" disabled>Locked</button>
+    </div>
+  </section>
+
+  <p class="foot"><span>Python Quest · Kralnu Games · Built with Claude, an AI by Anthropic</span><button type="button" data-install>Install the app</button><button type="button" data-get-latest>Get the latest version</button><button type="button" id="resetAll">Reset progress</button></p>
+</div>
+
+<div class="game" id="game" hidden role="dialog" aria-modal="true" aria-label="Ember Crown">
+  <div class="gwrap">
+    <div class="gtop"><b>EMBER CROWN</b><button class="mini" id="gQuit" type="button">Back to the quests</button></div>
+    <div class="gscreen"><canvas id="gcv" width="320" height="180" role="img" aria-label="The game screen"></canvas></div>
+    <div class="win gtitle" id="gTitle">
+      <h2>EMBER CROWN</h2>
+      <p>A tiny JRPG, running on the Python <b>you</b> wrote.</p>
+      <ul class="gpieces" id="gPieces"></ul>
+      <div class="gcmds" style="margin-top:12px"><button type="button" id="gNew">New game</button><button type="button" id="gCont" disabled>Continue</button></div>
+    </div>
+    <div class="win gmsg" id="gMsg" hidden></div>
+    <div class="grow" id="gRow" hidden>
+      <div class="win gparty" id="gParty"></div>
+      <div class="win"><p class="ghint" id="gHint"></p><div class="gcmds" id="gCmds"></div></div>
+    </div>
+  </div>
+</div>
+
+<script src="quests.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sleep=ms=>new Promise(r=>setTimeout(r,reduce?0:ms));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const QUESTS=window.PQ_QUESTS;
+const ACTS={1:'The party',2:'The battle system',3:'Loot and saves',4:'The dungeon'};
+const XP_PER_LEVEL=118;
+
+/* ================= pixel art ================= */
+const PAL={k:'#14102a',s:'#f2c9a0',r:'#d8452f',R:'#8f2a1e',a:'#c3cddb',A:'#6b7890',b:'#3d6bd0',B:'#1d3577',y:'#f2c14e',Y:'#b5852a',w:'#ffffff',g:'#4fbf5a',G:'#2d7a38',
+  p:'#8a4fd6',P:'#5a2f9a',l:'#7be07b',L:'#3fa04a',e:'#d7dee8',n:'#8a5a34',N:'#4e3420',c:'#a0e8ff',m:'#ff6fa8',d:'#4a4466',h:'#ece6d6',x:'#1b1b2b',o:'#ff9f3a'};
+const SPR={
+ warrior:["................",".....kkkkk......","....krrrrrk.....","...krrrrrrrk....","...krrsssrrk....","...krskssksk....","....ksssssk.....","...kaaaaaaak..e.","..kaAaayaaAak.e.","..kaAabbbaAakee.","..ksaabbbaaskne.","...kaabbbaak.k..","...kbbk.kbbk....","...kAAk.kAAk....","...kkkk.kkkk....","................"],
+ mage:[".......kk.......","......kppk......",".....kppppk.....","....kppyppk.....","...kkkkkkkkk....","....ksssssk..c..","....kskssksk.k..","....ksssssk..k..","...kppppppppkk..","..kpPppppppPpk..","..kspPppppPpsk..","...kpPpyypPpk...","...kppppppppk...","...kPPPPPPPPk...","....kkkkkkkk....","................"],
+ thief:["................",".....kkkkkk.....","....kggggggk....","...kggggggggk...","...kgsssssgk....","...kgskssksk....","....ksssssk.....","...kGGggggGk....","..kGgGggggGgk...","..ksGgnnngGsk.e.","...kGgnnngGkke..","...kGgggggGk.k..","...kNNk.kNNk....","...kkkk.kkkk....","................","................"],
+ slime:["................","................","................","................",".......kk.......",".....kkllkk.....","....kllllllk....","...kllwwllllk...","...klwwlllllk...","..kllllllllllk..","..kllxllllxllk..","..kllxllllxllk..","..kllllllllllk..","..kLLllllllLLk..","...kkkkkkkkkk...","................"],
+ bat:["................","................","................","k......kk......k","kk....kddk....kk","kdk..kddddk..kdk","kddkkdmddmdkkddk",".kdddddddddddk..",".kddddddddddddk.","..kdddkwwkdddk..","...kdk....kdk...","....k......k....","................","................","................","................"],
+ skeleton:["......kkkk......",".....khhhhk.....","....khhhhhhk....","....khxhhxhk....","....khhhhhhk....",".....khkhkk.....","......khhk......","....kkhhhhkk....","...khkhhhhkhk.e.","...kh.khhk.hk.e.","...k..khhk..kee.","......khhk...k..",".....khkkhk.....",".....kh..hk.....",".....kk..kk.....","................"],
+ mimic:["................","................","................","...kkkkkkkkkk...","..knnnnnnnnnnk..","..knNnnnnnnNnk..","..kwkwkwkwkwkk..","..kRRRRRRRRRRk..","..kRmmmmmmmmRk..","..kwkwkwkwkwkk..","..knnnnyynnnnk..","..knNnnyynnNnk..","..knnnnnnnnnnk..","..kkkkkkkkkkkk..","................","................"],
+ king:["...y.y.y.y......","...yyyyyyy......","...yYyYyYy......","..kkkkkkkkk.....","..kpppppppk.....","..kpcxpcxpk.....","..kppppppppk....","..kpmmmmmmpk....",".kPPPPPPPPPPk...","kPpPPppPPpPPpk..","kPpPcPPPPcPPpk..","kPpPPPPPPPPPpk..",".kPPPPmmPPPPk...","..kPPPPPPPPk....","..kPk....kPk....","..kkk....kkk...."],
+ bit:["................","................",".....cc..cc.....","....cwwccwwc....","....cwwccwwc....",".....cc..cc.....","......kkkk......",".....kssssk.....",".....kxssxk.....",".....ksmmsk.....","......kssk......",".....kmmmmk.....","....kmmmmmmk....",".....kmmmmk.....","......k..k......","................"],
+ crown:["................","................","................","..y....y....y...","..yy..yyy..yy...","..yyy.yyy.yyy...","..yyyyyyyyyyy...","..yYyyymyyyYy...","..yyyyyyyyyyy...","..YYYYYYYYYYY...","................","................","................","................","................","................"],
+ chest:["................","................","................","................","...kkkkkkkkkk...","..knnnnnnnnnnk..","..knNnnnnnnNnk..","..kYYYYYYYYYYk..","..knnnnyynnnnk..","..knNnnyynnNnk..","..knnnnnnnnnnk..","..kkkkkkkkkkkk..","................","................","................","................"],
+ open:["................","................","...kkkkkkkkkk...","..knNnnnnnnNnk..","..kkkkkkkkkkkk..","..kyyyyyyyyyyk..","..kkkkkkkkkkkk..","..kYYYYYYYYYYk..","..knnnnnnnnnnk..","..knNnnnnnnNnk..","..knnnnnnnnnnk..","..kkkkkkkkkkkk..","................","................","................","................"],
+ crystal:["................",".......kk.......","......kcck......",".....kcwcck.....",".....kcwcck.....","....kccwccck....","....kcccccck....","....kccccbck....",".....kccbbk.....",".....kcbbbk.....","......kbbk......",".......kk.......","................","................","................","................"]
+};
+const SPRITE_FOR={Warrior:'warrior',Mage:'mage',Thief:'thief',Slime:'slime',Bat:'bat',Skeleton:'skeleton',Mimic:'mimic','Glitch King':'king',GlitchKing:'king'};
+function sprite(ctx,name,x,y,sc,flip,tint){const rows=SPR[name];if(!rows)return;for(let j=0;j<16;j++){const row=rows[j]||'';for(let i=0;i<16;i++){const c=row[flip?15-i:i];if(!c||c==='.')continue;ctx.fillStyle=tint||PAL[c]||'#f0f';ctx.fillRect(Math.round(x+i*sc),Math.round(y+j*sc),Math.ceil(sc),Math.ceil(sc))}}}
+function stars(ctx,w,h,seed,n){let s=seed;const r=()=>(s=(s*16807)%2147483647)/2147483647;for(let i=0;i<n;i++){ctx.fillStyle=r()>.8?'#f2c14e':'#cfd6ff';ctx.globalAlpha=.4+r()*.6;ctx.fillRect(Math.floor(r()*w),Math.floor(r()*h),1,1)}ctx.globalAlpha=1}
+function icon(id,name){const c=$(id);if(!c)return;const x=c.getContext('2d');x.clearRect(0,0,16,16);sprite(x,name,0,0,1)}
+
+/* the quest screen's banner: the party, and a backdrop for each act */
+const sceneCv=$('sceneCv'),sx=sceneCv.getContext('2d');sx.imageSmoothingEnabled=false;
+let sceneFx=null,sceneT=0;
+const BACK={1:['#2b2565','#5a3e8f','#3b6b3a'],2:['#3a1f4a','#7a3550','#5a4a2e'],3:['#101a3a','#24346b','#3a3a52'],4:['#1a0e2a','#4a1a3a','#2e2440']};
+function drawScene(){const W=320,H=110,act=(cur()||QUESTS[0]).act||1,[a,b,g]=BACK[act]||BACK[1];
+  const grd=sx.createLinearGradient(0,0,0,H);grd.addColorStop(0,a);grd.addColorStop(1,b);sx.fillStyle=grd;sx.fillRect(0,0,W,H);stars(sx,W,60,act*7+3,40);
+  sx.fillStyle='#0d0b1f';
+  if(act===1){[[20,58,30,20],[60,50,26,28],[96,60,20,18]].forEach(([x,y,w,h])=>{sx.fillRect(x,y,w,h);sx.beginPath();sx.moveTo(x-3,y);sx.lineTo(x+w/2,y-12);sx.lineTo(x+w+3,y);sx.fill();sx.fillStyle='#f2c14e';sx.fillRect(x+w/2-2,y+6,4,4);sx.fillStyle='#0d0b1f'})}
+  if(act===3){sx.beginPath();sx.moveTo(0,80);for(let i=0;i<=320;i+=20)sx.lineTo(i,40+((i*37)%25));sx.lineTo(320,0);sx.lineTo(0,0);sx.fill()}
+  if(act===4){for(let i=0;i<6;i++)sx.fillRect(10+i*26,30,10,60);sx.fillRect(0,26,170,6)}
+  sx.fillStyle=g;sx.fillRect(0,88,W,22);sx.fillStyle='rgba(0,0,0,.25)';for(let i=0;i<W;i+=8)sx.fillRect(i+((i/8)%2)*4,92,4,2);
+  const bob=t=>reduce?0:Math.round(Math.sin(sceneT/300+t)*1.2);
+  const fx=sceneFx&&sceneFx.until>performance.now()?sceneFx.kind:null;
+  const jump=k=>fx==='win'?-Math.abs(Math.round(Math.sin((performance.now()/120)+k)*8)):0;
+  [['warrior',228],['mage',256],['thief',284]].forEach(([n,x],k)=>sprite(sx,n,x,56+bob(k)+jump(k),2,false));
+  if(act===2)sprite(sx,'slime',40,64+bob(4),2,true);
+  if(act===3)sprite(sx,'chest',150,62,2);
+  if(act===4)sprite(sx,'king',60,34+bob(5),3,true);
+  sprite(sx,'bit',196,30+Math.round(Math.sin(sceneT/250)*4),1.5);
+  if(fx==='err'){for(let i=0;i<14;i++){sx.fillStyle=Math.random()>.5?'rgba(255,60,90,.5)':'rgba(80,220,255,.4)';sx.fillRect(Math.random()*W,Math.random()*H,20+Math.random()*60,2+Math.random()*4)}}
+  if(fx==='win'){for(let i=0;i<10;i++){sx.fillStyle='#f2c14e';sx.fillRect((performance.now()/4+i*37)%W,(i*23+performance.now()/9)%H,2,2)}}}
+function sceneLoop(t){sceneT=t;drawScene();requestAnimationFrame(sceneLoop)}
+function sceneFlash(kind,ms){sceneFx={kind,until:performance.now()+ms}}
+
+/* ================= engine: real Python in a worker ================= */
+let busy=false;const runBtn=$('runBtn');
+const ENGINE=(()=>{
+  let worker=null,ready=null,status='loading',version='',seq=0,slowT=null;const pending=new Map();
+  function setStatus(st,detail){status=st;
+    $('engine').textContent=st==='ready'?`Python ${version} · Ctrl+Enter runs`:st==='failed'?"Python didn't load":st==='restarting'?'Restarting the engine…':'Waking the engine…';
+    runBtn.disabled=st!=='ready'||busy;const note=$('engineNote');
+    if(st==='ready'){note.hidden=true;clearTimeout(slowT)}
+    else if(st==='failed'){note.hidden=false;note.innerHTML=`<b>Python couldn't load.</b> Check your connection, then <button type="button" class="linkbtn" id="engineRetry">try again</button>.`;$('engineRetry').onclick=()=>boot()}
+    else if(st==='loading'){clearTimeout(slowT);slowT=setTimeout(()=>{if(status==='loading'){note.hidden=false;note.innerHTML="<b>Waking the engine.</b> The first visit downloads real Python (about 10MB). After that it's saved on this device and works offline, and it's shared with Python Kitchen and Garage Code."}},2500)}}
+  function boot(restarting){if(worker){try{worker.terminate()}catch(e){}}
+    for(const p of pending.values()){clearTimeout(p.t);p.res({out:'',used:[],error:{type:'EngineError',msg:'The engine restarted.',line:null,stack:[]}})}pending.clear();
+    setStatus(restarting?'restarting':'loading');kitBuilt=false;
+    try{worker=new Worker('pq-worker.js')}catch(e){setStatus('failed');ready=Promise.reject(e);ready.catch(()=>{});return}
+    ready=new Promise((resolve,reject)=>{
+      worker.onmessage=e=>{const m=e.data||{};
+        if(m.type==='ready'){version=m.version||'3';setStatus('ready');resolve()}
+        else if(m.type==='fail'){setStatus('failed',m.msg);reject(new Error(m.msg))}
+        else if(m.type==='result'){const p=pending.get(m.id);if(p){pending.delete(m.id);clearTimeout(p.t);let r;try{r=JSON.parse(m.res)}catch(err){r={out:'',used:[],error:{type:'EngineError',msg:String(err),line:null,stack:[]}}}p.res(r)}}};
+      worker.onerror=e=>{e.preventDefault&&e.preventDefault();setStatus('failed');reject(new Error('worker error'))}});
+    ready.catch(()=>{})}
+  async function send(msg,limit){
+    if(status!=='ready'){try{await ready}catch(e){return{out:'',used:[],error:{type:'EngineError',msg:"Python isn't loaded yet.",line:null,stack:[]}}}}
+    const id=++seq;return new Promise(res=>{const t=setTimeout(()=>{pending.delete(id);res({out:'',used:[],error:{type:'TimeLimit',msg:'ran too long and was switched off',line:null,stack:[]}});boot(true)},limit);
+      pending.set(id,{res,t});worker.postMessage(Object.assign({id},msg))})}
+  return{boot,run:(code,setup,after)=>send({kind:'run',code,setup:setup||'',after:after||''},4000),
+    build:(blocks,pieces)=>send({kind:'build',blocks,pieces},8000),game:(op,args)=>send({kind:'game',op,args:JSON.stringify(args||{})},8000),
+    get status(){return status}}})();
+const lines=s=>{const a=String(s||'').replace(/\r/g,'').split('\n');if(a.length&&a[a.length-1]==='')a.pop();return a};
+
+/* the game pieces built so far, read from kit.py */
+let KIT=[],KITD={},kitBuilt=false;
+const kitReady=fetch('kit.py',{cache:'no-cache'}).then(r=>r.text()).then(t=>{let name=null,buf=[];const out=[];
+  for(const line of t.split('\n')){const m=line.match(/^# ==== BLOCK: (\w+)/);if(m){if(name)out.push([name,buf.join('\n').trim()+'\n']);name=m[1];buf=[]}else buf.push(line)}
+  if(name)out.push([name,buf.join('\n').trim()+'\n']);KIT=out;KITD=Object.fromEntries(out)});
+const setupFor=(q,t)=>q.kit.map(b=>KITD[b]||'').join('\n')+'\n'+t.data;
+
+/* Bit explains Python's real error messages in plain English */
+function explain(e){const t=e.type,m=e.msg||'';
+  if(t==='TimeLimit'||(t==='RuntimeError'&&/too much printing/.test(m)))return"It just kept going, so I had to freeze it! A loop never finishes: something inside it has to change so it can stop.";
+  if(t==='RecursionError')return"A function kept calling itself, again and again, until Python gave up. It needs a point where it stops. Look at the chain below.";
+  if(t==='EngineError')return`The engine had a hiccup: ${m}`;
+  if(t==='SyntaxError'){if(/never closed/.test(m))return"A bracket's been opened and never closed.";if(/expected ':'/.test(m))return"That line needs a colon on the end.";
+    if(/meant '=='/.test(m)||/cannot assign/.test(m))return"One = stores a value, two == compares.";if(/unterminated string/.test(m))return"Some text is missing its closing quote mark.";return"That isn't quite Python yet. Look for a missing bracket, colon or quote mark."}
+  if(t==='IndentationError'||t==='TabError')return/expected an indented block/.test(m)?"The line after a colon needs pushing in 4 spaces.":/unexpected indent/.test(m)?"This line's pushed in, but nothing above it opens a block.":"The spacing doesn't line up with the lines around it.";
+  if(t==='NameError'){const n=(m.match(/'([^']+)'/)||[])[1]||'that';return`Python's never heard of ${n}.`+(e.maybe?` Did you mean ${e.maybe}?`:' Check the spelling.')}
+  if(t==='AttributeError'){const a=(m.match(/attribute '([^']+)'/)||[])[1];return(a?`That object has no ${a}.`:"That object doesn't have that.")+(e.maybe?` Did you mean .${e.maybe}?`:' Was it ever stored on self?')}
+  if(t==='TypeError'){if(/NoneType/.test(m))return"Something came back as None, meaning nothing. A function that never returns hands back None.";if(/not JSON serializable/.test(m))return"JSON can only save plain things: dictionaries, lists, text and numbers. Not your own objects.";
+    if(/positional argument/.test(m))return"A function got a different number of things than it expects.";if(/concatenate/.test(m))return"Text and numbers can't be joined with +. Use an f-string.";return"Two kinds of value that don't work together."}
+  if(t==='KeyError')return`There's no ${m} key in that dictionary yet. .get() can help.`;
+  if(t==='ValueError'&&/unpack/.test(m))return"Python expected a pair of things to unpack, but got something else. Looping over a dictionary only gives its keys.";
+  if(t==='IndexError')return"That position is past the end of the list.";
+  if(t==='AssertionError')return"An assert check failed.";
+  if(t==='FileNotFoundError')return"Python couldn't find that file.";
+  return m}
+
+/* ================= state ================= */
+let state={cur:'q1',unlocked:0,xp:0,gil:0,done:[],code:{},won:{},hints:{},sound:true,streak:0};
+try{const s=JSON.parse(localStorage.getItem('python-quest-v1')||'null');if(s&&typeof s==='object')state=Object.assign(state,s)}catch(e){}
+const save=()=>{try{localStorage.setItem('python-quest-v1',JSON.stringify(state))}catch(e){}};
+const cur=()=>QUESTS.find(q=>q.id===state.cur)||QUESTS[0];
+const idx=id=>QUESTS.findIndex(q=>q.id===id);
+const level=()=>Math.min(20,1+Math.floor(state.xp/XP_PER_LEVEL));
+const allDone=()=>QUESTS.every(q=>state.done.includes(q.id));
+
+/* sound */
+let ac=null;
+function sfx(kind){if(!state.sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();const t=ac.currentTime;
+  const tone=(f,st,d,type='square',g=.06,f2)=>{const o=ac.createOscillator(),v=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t+st);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+st+d);v.gain.setValueAtTime(g,t+st);v.gain.exponentialRampToValueAtTime(.0001,t+st+d);o.connect(v).connect(ac.destination);o.start(t+st);o.stop(t+st+d+.02)};
+  if(kind==='ok')[523,659,784,1047].forEach((f,i)=>tone(f,i*.09,.16));
+  else if(kind==='fanfare')[523,523,523,523,415,466,523,0,466,523].forEach((f,i)=>f&&tone(f,[0,.12,.24,.36,.6,.84,1.08,0,1.26,1.38][i],i===9?.6:.14,'square',.07));
+  else if(kind==='err')tone(220,0,.3,'square',.06,80);
+  else if(kind==='fail'){tone(392,0,.12,'triangle',.1);tone(294,.13,.22,'triangle',.1)}
+  else if(kind==='coin'){tone(988,0,.07);tone(1319,.07,.2)}
+  else if(kind==='hit'){tone(160,0,.08,'square',.08,60)}
+  else if(kind==='magic'){[880,1175,1568].forEach((f,i)=>tone(f,i*.05,.18,'triangle',.06))}
+  else if(kind==='heal'){[659,880,1047].forEach((f,i)=>tone(f,i*.08,.2,'sine',.08))}
+  else if(kind==='blip')tone(660,0,.04,'square',.03);
+  else if(kind==='lvl')[659,784,988,1319].forEach((f,i)=>tone(f,i*.08,.2,'square',.06));
+}catch(e){}}
+
+/* ================= quest screen ================= */
+const codeEl=$('code'),gutter=$('gutter'),out=$('out');let errLine=0,typeT=null;
+function bit(t){clearInterval(typeT);const p=$('bit');if(reduce){p.textContent=t;return}p.textContent='';let i=0;typeT=setInterval(()=>{p.textContent=t.slice(0,++i);if(i%3===0)sfx('blip');if(i>=t.length)clearInterval(typeT)},16)}
+function setPurse(bump){$('gil').textContent=state.gil+' G';$('lvl').textContent='Lv '+level();const into=state.xp%XP_PER_LEVEL;$('exp').style.width=(level()>=20?100:into/XP_PER_LEVEL*100)+'%';
+  if(bump){const g=$('gil');g.classList.remove('bump');void g.offsetWidth;g.classList.add('bump')}}
+function renderLog(){const box=$('log');box.innerHTML='';let lastAct=null;
+  QUESTS.forEach((q,i)=>{if(q.act!==lastAct){lastAct=q.act;const h=document.createElement('span');h.className='act';h.textContent=`ACT ${q.act} · ${ACTS[q.act].toUpperCase()}`;box.appendChild(h)}
+    const b=document.createElement('button');b.type='button';b.className='chip'+(state.done.includes(q.id)?' done':'');b.innerHTML=`<span class="n">${String(i+1).padStart(2,'0')}</span><span class="t"></span>`;b.querySelector('.t').textContent=q.title;
+    b.disabled=i>state.unlocked;b.setAttribute('aria-current',q.id===state.cur?'true':'false');b.onclick=()=>{if(busy)return;state.cur=q.id;save();load()};box.appendChild(b)});
+  const bb=document.createElement('button');bb.type='button';bb.className='chip bonus';bb.textContent=allDone()?'★ Ember Crown':'★ Bonus (locked)';bb.disabled=!allDone();bb.onclick=openGame;box.appendChild(bb);
+  const a=box.querySelector('[aria-current="true"]');if(a)a.scrollIntoView({block:'nearest',inline:'nearest'})}
+function renderBonus(){const n=QUESTS.filter(q=>state.done.includes(q.id)).length;$('bonusProg').style.width=(n/QUESTS.length*100)+'%';
+  const b=$('bonusBtn');b.disabled=!allDone();b.textContent=allDone()?'Play Ember Crown':`${n} of ${QUESTS.length} quests`;
+  $('bonusText').textContent=allDone()?"You finished the game! Every piece you built is wired in. Go and play it.":"Finish all 20 quests and the JRPG you've been building becomes a real game, running on your own code."}
+function renderHud(q,res){const hud=$('hud');if(q.tests.length>1){hud.hidden=false;hud.innerHTML=q.tests.map((t,i)=>{const r=res&&res[i];return`<div class="badge ${r?(r.right?'right':'wrong'):''}"><span>Save ${i+1} · ${esc(t.label||'')}</span><b>${r?esc(r.text):'?'}</b></div>`}).join('')}else{hud.hidden=true;hud.innerHTML=''}}
+
+const expectedCache=new Map();
+async function expected(q){if(expectedCache.has(q.id))return expectedCache.get(q.id);await kitReady;
+  const res=[];for(const t of q.tests){const r=await ENGINE.run(q.solution,setupFor(q,t),q.after);
+    if(q.test_mode){res.push(t.expect==='catch'?{catch:true}:lines(r.out));continue}
+    if(r.error)return null;res.push(lines(r.out))}
+  expectedCache.set(q.id,res);return res}
+
+async function load(){const q=cur(),i=idx(q.id);
+  $('qno').textContent=`QUEST ${String(i+1).padStart(2,'0')}`;$('qact').textContent=`ACT ${q.act}`;$('actName').textContent=`Act ${q.act}`;$('sceneTag').textContent=`ACT ${q.act} · ${ACTS[q.act].toUpperCase()}`;
+  $('qTitle').innerHTML=esc(q.title)+(q.boss?'<span class="boss">BOSS</span>':'');
+  $('tTitle').textContent=q.manual.title;$('tBody').innerHTML=q.manual.body;$('tEx').textContent=q.manual.example;
+  $('brief').innerHTML=q.brief+(q.tests.length>1?` <b>${q.tests.length} test saves.</b>`:'');
+  $('tags').innerHTML=q.teaches.map(t=>`<span>${esc(t)}</span>`).join('');
+  codeEl.value=state.code[q.id]??q.starter;errLine=0;sync();
+  out.innerHTML=`<span class="dim">Press Run quest to try the code${q.tests.length>1?` on all ${q.tests.length} test saves`:''}.</span>`;$('runs').textContent='';
+  $('reward').hidden=true;bit(q.intro);renderHud(q);renderLog();renderBonus();setPurse();
+  $('hintBtn').textContent=state.gil>=10?'Ask Bit · 10 G':'Ask Bit · free';
+  if(q.test_mode){$('targetLabel').textContent='YOUR TESTS SHOULD';$('target').textContent=q.tests.map(t=>t.expect==='pass'?`✓ pass on ${t.label}`:`✗ catch the ${t.label.replace(/^bug: /,'bug where it ')}`).join('\n');return}
+  $('targetLabel').textContent=q.tests.length>1?'SAVE 1 SHOULD PRINT':'THE GAME SHOULD PRINT';$('target').textContent='…';
+  const want=await expected(q);if(cur()!==q)return;$('target').textContent=want?want[0].join('\n'):'(this quest has a problem of its own)'}
+
+function sync(){const n=codeEl.value.split('\n').length;let h='';for(let i=1;i<=n;i++)h+=i===errLine?`<span class="e">${i}</span>\n`:i+'\n';gutter.innerHTML=h;gutter.scrollTop=codeEl.scrollTop}
+let saveT;
+codeEl.addEventListener('input',()=>{errLine=0;sync();clearTimeout(saveT);saveT=setTimeout(()=>{state.code[state.cur]=codeEl.value;save()},300)});
+codeEl.addEventListener('scroll',()=>{gutter.scrollTop=codeEl.scrollTop});
+function insertInto(el,txt,back){const s=el.selectionStart,e=el.selectionEnd;el.setRangeText(txt,s,e,'end');if(back){const p=el.selectionEnd-back;el.setSelectionRange(p,p)}el.focus({preventScroll:true});el.dispatchEvent(new Event('input'))}
+codeEl.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();runQuest();return}
+  if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();insertInto(codeEl,'    ')}
+  else if(e.key==='Enter'&&!e.isComposing){const s=codeEl.selectionStart,before=codeEl.value.slice(0,s),line=before.slice(before.lastIndexOf('\n')+1);let ind=line.match(/^ */)[0];if(/:\s*$/.test(line.replace(/#.*/,'')))ind+='    ';e.preventDefault();insertInto(codeEl,'\n'+ind)}});
+const KEYS=[['⇥','    ',0,'Indent'],['( )','()',1],['" "','""',1],[':',':',0],['=','=',0],['==',' == ',0],['[ ]','[]',1],['{ }','{}',1],['.','.',0],['self.','self.',0],['f" "','f""',1],['return','return ',0],['raise','raise ',0],['assert','assert ',0],['super()','super().',0],['None','None',0],['#','# ',0]];
+KEYS.forEach(([lab,txt,back,aria])=>{const b=document.createElement('button');b.type='button';b.className='key';b.textContent=lab;if(aria)b.setAttribute('aria-label',aria);b.addEventListener('pointerdown',e=>e.preventDefault());b.addEventListener('click',()=>insertInto(codeEl,txt,back));$('keys').appendChild(b)});
+
+async function line(t,cls,ms=140){const s=document.createElement('span');if(cls)s.className=cls;s.textContent=t+'\n';out.appendChild(s);out.scrollTop=out.scrollHeight;await sleep(ms)}
+async function showError(e){errLine=e.hidden?0:(e.line||0);sync();
+  await line(e.type==='TimeLimit'?'Frozen: it ran too long':`${e.line?'Line '+e.line+' · ':''}${e.type}${e.msg?': '+e.msg:''}`,'err',40);
+  if(e.stack&&e.stack.length>1){await line('Call chain (read from the bottom up):','chain',30);
+    for(const f of e.stack)await line(`  line ${f.line} in ${f.fn==='<module>'?'the main code':f.fn+'()'}${f.times>1?` × ${f.times}`:''}`,'chain',30)}
+  sceneFlash('err',900);sfx('err');state.streak=0;bit(explain(e)+(e.line&&!e.hidden?` Check line ${e.line}.`:''))}
+function check(q,runs,want){const fleet=runs.length>1;
+  for(let i=0;i<runs.length;i++){const got=lines(runs[i].out),w=want[i],who=fleet?`Save ${i+1}: `:'';
+    for(let k=0;k<Math.max(got.length,w.length);k++){
+      if(got[k]===undefined)return{ok:false,msg:`${who}${k===0?'nothing printed':`it stops after ${k} line${k===1?'':'s'}`}. Next should be "${w[k]}".`};
+      if(w[k]===undefined)return{ok:false,msg:`${who}there's an extra line, "${got[k]}".`};
+      if(got[k]!==w[k]){let tip='';if(got[k].toLowerCase()===w[k].toLowerCase())tip=' Capitals matter.';else if(got[k].replace(/\s+/g,'')===w[k].replace(/\s+/g,''))tip=' Look closely at the spaces.';
+        return{ok:false,msg:`${who}line ${k+1} reads "${got[k]}" but should read "${w[k]}".${tip}`}}}}
+  const used=runs[0].used||[];for(const[need,msg]of q.require||[])if(!used.includes(need))return{ok:false,msg};return{ok:true}}
+
+async function runQuest(){if(busy||ENGINE.status!=='ready')return;busy=true;runBtn.disabled=true;await kitReady;
+  const q=cur(),code=codeEl.value;state.code[q.id]=code;save();
+  out.innerHTML='';errLine=0;sync();$('reward').hidden=true;renderHud(q);bit("Let's see if it works…");
+  const want=await expected(q);if(!want){await line('This quest has a problem of its own. Try another.','err',0);return finish()}
+  const fleet=q.tests.length>1;$('runs').textContent=fleet?`${q.tests.length} SAVES`:'';const runs=[],res=[];
+  for(let i=0;i<q.tests.length;i++){const t=q.tests[i];if(fleet)await line(`Save ${i+1} · ${t.label}`,'dim',180);
+    const r=await ENGINE.run(code,setupFor(q,t),q.after);runs.push(r);
+    for(const l of lines(r.out).slice(0,50))await line(l,'',fleet?60:110);
+    if(lines(r.out).length>50)await line(`… and ${lines(r.out).length-50} more lines`,'dim',30);
+    if(q.test_mode){const caught=r.error&&r.error.type==='AssertionError';
+      if(r.error&&!caught){await showError(r.error);return finish()}
+      const right=t.expect==='catch'?caught:!r.error&&lines(r.out).includes('All tests passed');
+      if(caught)await line(t.expect==='catch'?'✓ AssertionError: your tests caught it!':`✗ AssertionError on the real damage(): a test is wrong`,t.expect==='catch'?'ok':'err',80);
+      res[i]={text:caught?'caught':'all passed',right};renderHud(q,res);
+      if(!right){await line('✗ Quest not complete','err',0);sceneFlash('err',600);sfx('fail');state.streak=0;save();
+        bit(t.expect==='catch'?`Your tests passed against the broken copy (${t.label.replace(/^bug: /,'')}), so they didn't catch it. Add an assert that fails when the code is wrong.`:`Your tests fail on the real damage(), which is right. A test should only fail when something's broken.`);return finish()}
+      continue}
+    if(r.error){await showError(r.error);return finish()}
+    if(fleet){const w=want[i],g=lines(r.out);res[i]={text:g.length?g.slice(0,3).join(' / ')+(g.length>3?' …':''):'nothing',right:g.length===w.length&&g.every((x,k)=>x===w[k])};renderHud(q,res);await sleep(160)}}
+  if(!q.test_mode){if(!runs.some(r=>lines(r.out).length))await line('(nothing printed)','dim');
+    const v=check(q,runs,want);if(!v.ok){await line('✗ Quest not complete','err',0);sceneFlash('err',600);sfx('fail');state.streak=0;save();bit("So close! It runs, but the result's off. "+v.msg);return finish()}}
+  else{const used=runs[0].used||[];for(const[need,msg]of q.require||[])if(!used.includes(need)){await line('✗ Quest not complete','err',0);bit(msg);return finish()}}
+  await line('✓ Quest complete!','ok',0);sceneFlash('win',1600);sfx('ok');
+  const first=!state.done.includes(q.id),beforeLvl=level();let items=[];state.streak=(state.streak||0)+1;state.won[q.id]=code;
+  if(first){let gil=q.gil;items.push(`+${q.xp} EXP`,`+${q.gil} G`);if(!state.hints[q.id]){gil+=10;items.push('+10 G no-hints bonus')}
+    state.xp+=q.xp;state.gil+=gil;state.done.push(q.id);const i=idx(q.id);if(state.unlocked<i+1&&i+1<QUESTS.length)state.unlocked=i+1;setTimeout(()=>{setPurse(true);sfx('coin')},600)}
+  else items.push('Already rewarded for this quest. Your new code is saved for the bonus game though.');
+  save();const up=level()>beforeLvl;if(up)setTimeout(()=>sfx('lvl'),900);
+  const i=idx(q.id),next=QUESTS[i+1];
+  bit(state.done.length===QUESTS.length&&first?"You did it! Every piece of the game is built. The Ember Crown is waiting for you…":pick(["Brilliant! That piece of the game works now.","Yes! The game's coming together.","Look at that, it runs! You're a natural.","Another bug squashed. The cartridge thanks you!"]));
+  const p=$('reward');
+  p.innerHTML=`<h3>QUEST ${String(i+1).padStart(2,'0')} COMPLETE</h3>`+(up?`<p class="lvlup">LEVEL UP! Lv ${level()}</p>`:'')+`<p><b>What was wrong:</b> ${esc(q.diag)}</p>`+
+    (q.provides?`<p>This piece is now <b>yours</b> in the bonus game: ${q.provides.exports.map(x=>`<code>${esc(x)}</code>`).join(', ')}.</p>`:'')+
+    `<ul>${items.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`+
+    (next?`<button class="btn go" id="nextBtn" type="button">Next quest: ${esc(next.title)} →</button>`:`<button class="btn go" id="playBtn" type="button">★ Play Ember Crown</button>`);
+  p.hidden=false;if(next)$('nextBtn').onclick=()=>{state.cur=next.id;save();load();scrollTo({top:0,behavior:reduce?'auto':'smooth'})};
+  if($('playBtn'))$('playBtn').onclick=openGame;
+  if(!next&&first)sfx('fanfare');
+  renderLog();renderBonus();finish()}
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function finish(){busy=false;runBtn.disabled=ENGINE.status!=='ready';$('hintBtn').textContent=state.gil>=10?'Ask Bit · 10 G':'Ask Bit · free'}
+runBtn.onclick=runQuest;
+$('resetBtn').onclick=()=>{const q=cur();codeEl.value=q.starter;delete state.code[q.id];save();errLine=0;sync();codeEl.focus()};
+$('hintBtn').onclick=()=>{const q=cur(),k=state.hints[q.id]||0,h=q.hints[Math.min(k,q.hints.length-1)];let pre='';
+  if(state.gil>=10){state.gil-=10;setPurse()}else pre="You're out of gil, so this one's free! ";state.hints[q.id]=k+1;save();bit(pre+h);$('hintBtn').textContent=state.gil>=10?'Ask Bit · 10 G':'Ask Bit · free'};
+$('soundBtn').onclick=()=>{state.sound=!state.sound;save();$('soundBtn').textContent=state.sound?'Sound on':'Sound off';if(state.sound)sfx('coin')};
+$('soundBtn').textContent=state.sound?'Sound on':'Sound off';
+let resetArmed=false;
+$('resetAll').onclick=()=>{if(!resetArmed){resetArmed=true;$('resetAll').textContent='Tap again to wipe all progress';setTimeout(()=>{resetArmed=false;$('resetAll').textContent='Reset progress'},3000);return}
+  const snd=state.sound;state={cur:'q1',unlocked:0,xp:0,gil:0,done:[],code:{},won:{},hints:{},sound:snd,streak:0};save();try{localStorage.removeItem('python-quest-ember')}catch(e){}resetArmed=false;$('resetAll').textContent='Reset progress';load()};
+$('bonusBtn').onclick=openGame;
+
+/* ================= Ember Crown: the bonus game ================= */
+const gcv=$('gcv'),gx=gcv.getContext('2d');gx.imageSmoothingEnabled=false;
+let G=null,gLogn=0,gAnim=false,gPick=null,gFlash=null,gT=0,gOpen=false;
+const ROOMPOS={'Gate':[160,160],'Mossy Hall':[160,120],'Bat Cave':[110,120],'Crypt':[210,95],'Save Shrine':[210,60],'Treasury':[160,60],'Throne Room':[210,25]};
+const ROOMCOL={'Gate':['#2c2a4a','#3b5b3a'],'Mossy Hall':['#24402e','#3a5e3a'],'Bat Cave':['#1c1830','#3a3352'],'Crypt':['#2a2236','#4a4258'],'Save Shrine':['#1e3050','#3a5a8a'],'Treasury':['#3a2a12','#6a5022'],'Throne Room':['#2a0e2a','#5a1f3a']};
+const EXITS={'Gate':['Mossy Hall'],'Mossy Hall':['Gate','Bat Cave','Crypt'],'Bat Cave':['Mossy Hall'],'Crypt':['Mossy Hall','Save Shrine'],'Save Shrine':['Crypt','Treasury','Throne Room'],'Treasury':['Save Shrine'],'Throne Room':['Save Shrine']};
+const PIECES=[['character','Character class','Quest 3'],['warrior','Warrior','Quest 4'],['mage','Mage, Fire and NotEnoughMP','Quest 8'],['damage','damage() formula','Quest 6'],['turn_order','turn_order()','Quest 7'],['loot','combine_loot()','Quest 12'],['bag','Bag and ItemMissing','Quest 13'],['save','save_game()','Quest 14'],['load','load_game()','Quest 15'],['explore','explore() auto-map','Quest 17'],['item','Item and best_gear()','Quest 19'],['boss','Glitch King boss','Quest 20']];
+let kitReport={};
+
+async function openGame(){if(!allDone())return;$('game').hidden=false;$('app').setAttribute('aria-hidden','true');gOpen=true;
+  $('gTitle').hidden=false;$('gMsg').hidden=true;$('gRow').hidden=true;$('gPieces').innerHTML='<li>Building the game from your code…</li>';
+  let hasSave=false;try{hasSave=!!localStorage.getItem('python-quest-ember')}catch(e){}$('gCont').disabled=!hasSave;
+  await kitReady;await buildKit();
+  $('gPieces').innerHTML=PIECES.map(([b,name,from])=>{const how=kitReport[b];return`<li class="${how==='yours'?'y':'f'}">${how==='yours'?'✓ Your':'↺ Backup'} ${esc(name)} <small>(${from})</small></li>`}).join('');
+  drawGame()}
+async function buildKit(){const pieces={};for(const q of QUESTS){if(q.provides&&state.won[q.id])pieces[q.provides.block]={quest:q.id,code:state.won[q.id],setup:setupFor(q,q.tests[0]),exports:q.provides.exports}}
+  const r=await ENGINE.build(JSON.stringify(KIT),JSON.stringify(pieces));kitReport=r&&!r.error?r:{};kitBuilt=true}
+function closeGame(){$('game').hidden=true;$('app').removeAttribute('aria-hidden');gOpen=false}
+$('gQuit').onclick=closeGame;
+async function gcall(op,args){if(!kitBuilt)await buildKit();const r=await ENGINE.game(op,args);
+  if(!r||r.error&&!r.party){gmsgSet(["The game engine hiccupped. Back to the title…"]);setTimeout(openGame,1500);return null}return r}
+$('gNew').onclick=async()=>{sfx('coin');const s=await gcall('new',{seed:Math.floor(Math.random()*1e6)});if(s)startPlay(s)};
+$('gCont').onclick=async()=>{let sv=null;try{sv=localStorage.getItem('python-quest-ember')}catch(e){}if(!sv)return;sfx('coin');await gcall('new',{seed:5});const s=await gcall('load',{save:sv});if(s)startPlay(s)};
+function startPlay(s){$('gTitle').hidden=true;$('gMsg').hidden=false;$('gRow').hidden=false;gLogn=0;applyState(s)}
+function gmsgSet(ls){$('gMsg').innerHTML=ls.slice(-3).map(l=>`<div>${esc(l)}</div>`).join('')}
+async function applyState(s){const fresh=s.logn-gLogn,news=fresh>0?s.log.slice(-Math.min(fresh,s.log.length)):[];gLogn=s.logn;
+  const prev=G;G=s;gAnim=true;renderCmds();
+  if(news.length){const shown=prev?prev.log.slice(-2):[];for(const l of news){shown.push(l);gmsgSet(shown);
+      if(/hits|attacks|takes|Strike|casts/.test(l)){sfx(/casts|Fire/.test(l)?'magic':'hit');gFlash={until:performance.now()+220,who:l}}
+      else if(/recovers|restored|warm light/.test(l))sfx('heal');else if(/Found|steals|Victory|saved/i.test(l))sfx('coin');
+      await sleep(/Glitch Storm|phase 2|defeated|Victory|knocked/.test(l)?700:420)}}
+  else gmsgSet(s.log);
+  if(s.save){try{localStorage.setItem('python-quest-ember',s.save)}catch(e){}}
+  gAnim=false;renderParty();renderCmds();
+  if(s.mode==='won')sfx('fanfare')}
+function renderParty(){if(!G)return;$('gParty').innerHTML=G.party.map((p,i)=>`<div class="gp${G.turn===i&&G.mode==='battle'?' turn':''}${p.alive?'':' down'}"><div>${esc(p.name)}</div><div class="bars"><div class="bar h"><i style="width:${p.hp/p.max_hp*100}%"></i></div>${p.max_mp?`<div class="bar m"><i style="width:${p.mp/p.max_mp*100}%"></i></div>`:''}</div><div class="nums" style="grid-column:2">HP ${p.hp}/${p.max_hp}${p.max_mp?` · MP ${p.mp}`:''}</div></div>`).join('')}
+const SKILL={Warrior:'Power Strike',Mage:'Fire · 8 MP',Thief:'Steal'};
+function cmd(label,fn,opts={}){const b=document.createElement('button');b.type='button';b.textContent=label;if(opts.sel)b.className='sel';b.disabled=gAnim||!!opts.off;b.onclick=()=>{sfx('blip');fn()};$('gCmds').appendChild(b)}
+function renderCmds(){const box=$('gCmds');box.innerHTML='';const hint=$('gHint');if(!G)return;
+  if(G.mode==='explore'){hint.textContent=`You're in the ${G.room}. Where next?`;gPick=null;
+    EXITS[G.room].forEach(r=>cmd('→ '+r,async()=>{const s=await gcall('move',{room:r});if(s)applyState(s)}));
+    if(G.room==='Save Shrine')cmd('Save',async()=>{const s=await gcall('save');if(s)applyState(s)});
+    cmd('Bag',()=>{gmsgSet(['Bag: '+(G.bag.length?G.bag.map(([n,c])=>`${n} x${c}`).join(', '):'empty'),G.gear.length?'Gear: '+G.gear.map(g=>`${g.name} (${g.power})`).join(', '):'No gear yet.'])})}
+  else if(G.mode==='battle'&&G.turn!=null){const h=G.party[G.turn];
+    if(!gPick){hint.textContent=`${h.name}'s turn. What will ${h.name} do?`;
+      cmd('Attack',()=>{gPick={action:'attack'};renderCmds()});cmd(SKILL[h.job]||'Skill',()=>{gPick={action:'skill'};renderCmds()},{off:h.job==='Mage'&&h.mp<8&&false});cmd('Item',()=>{gPick={action:'item'};renderCmds()})}
+    else if(gPick.action==='item'&&!gPick.item){hint.textContent='Use which item?';G.bag.forEach(([n,c])=>cmd(`${n} x${c}`,()=>{gPick.item=n;renderCmds()}));cmd('Back',()=>{gPick=null;renderCmds()})}
+    else if(gPick.action==='item'){hint.textContent=`Use the ${gPick.item} on who?`;G.party.forEach((p,i)=>cmd(p.name,()=>doAct(i)));cmd('Back',()=>{gPick.item=null;renderCmds()})}
+    else{hint.textContent='Which enemy?';G.enemies.forEach((e,i)=>{if(e.alive)cmd(e.name,()=>doAct(i))});cmd('Back',()=>{gPick=null;renderCmds()})}}
+  else if(G.mode==='defeat'){hint.textContent='The party has fallen.';let sv=null;try{sv=localStorage.getItem('python-quest-ember')}catch(e){}
+    if(sv)cmd('Load last save',async()=>{await gcall('new',{seed:9});const s=await gcall('load',{save:sv});if(s){gLogn=0;applyState(s)}});cmd('Start again',async()=>{const s=await gcall('new',{seed:Math.floor(Math.random()*1e6)});if(s){gLogn=0;applyState(s)}})}
+  else if(G.mode==='won'){hint.textContent='THE END. You built this game.';const mine=PIECES.filter(([b])=>kitReport[b]==='yours').length;
+    gmsgSet(['The Ember Crown is yours!',`${mine} of ${PIECES.length} game pieces ran on your own code.`,G.fallbacks.length?`(${G.fallbacks.length} piece${G.fallbacks.length>1?'s':''} needed the backup mid-game.)`:'Thanks for playing. And for building.']);
+    cmd('Play again',async()=>{const s=await gcall('new',{seed:Math.floor(Math.random()*1e6)});if(s){gLogn=0;applyState(s)}});cmd('Back to the quests',closeGame)}
+  else hint.textContent=''}
+async function doAct(target){const p=gPick;gPick=null;const s=await gcall('act',{action:p.action,target,item:p.item});if(s)applyState(s)}
+
+function drawGame(t){gT=t||0;const W=320,H=180,c=gx;
+  const room=G?G.room:'Gate',[wall,floor]=ROOMCOL[room]||ROOMCOL.Gate;
+  c.fillStyle=wall;c.fillRect(0,0,W,H);
+  if(!G||room==='Gate'){const g=c.createLinearGradient(0,0,0,110);g.addColorStop(0,'#141238');g.addColorStop(1,'#3a2a6a');c.fillStyle=g;c.fillRect(0,0,W,110);stars(c,W,90,11,50)}
+  else{c.fillStyle='rgba(0,0,0,.25)';for(let y=0;y<110;y+=12)for(let x=(y/12)%2*12;x<W;x+=24)c.fillRect(x,y,22,10)}
+  c.fillStyle=floor;c.fillRect(0,110,W,70);c.fillStyle='rgba(0,0,0,.2)';for(let x=0;x<W;x+=16)c.fillRect(x,110,1,70);for(let y=110;y<H;y+=12)c.fillRect(0,y,W,1);
+  if(!G){sprite(c,'crown',136,30,3);[['warrior',110],['mage',146],['thief',182]].forEach(([n,x],k)=>sprite(c,n,x,118+Math.round(Math.sin(gT/300+k)),2));drawFrame();return}
+  const bob=k=>reduce?0:Math.round(Math.sin(gT/280+k)*1.3);
+  const flash=gFlash&&gFlash.until>performance.now();
+  if(G.mode==='battle'||G.mode==='defeat'){
+    G.enemies.forEach((e,i)=>{if(!e.alive)return;const big=e.job==='GlitchKing'||e.name==='Glitch King',sc=big?4:2.5,n=SPRITE_FOR[e.name.split(' ')[0]]||SPRITE_FOR[e.name]||'slime';
+      const x=big?30:24+(i%2)*46+Math.floor(i/2)*20,y=big?40:80-(i%2)*22+Math.floor(i/2)*44;
+      const hitMe=flash&&gFlash.who.includes(e.name);
+      if(big&&e.phase===2&&!reduce){c.globalAlpha=.5;sprite(c,n,x+2+Math.random()*3,y+bob(i),sc,true,'#ff3a6a');c.globalAlpha=1}
+      sprite(c,n,x+(hitMe?Math.random()*4-2:0),y+bob(i),sc,true,hitMe&&Math.floor(performance.now()/60)%2?'#ffffff':null);
+      c.fillStyle='#05051a';c.fillRect(x,y-6,40,4);c.fillStyle=e.hp/e.max_hp>.3?'#5fd38d':'#ff7d8d';c.fillRect(x,y-6,40*e.hp/e.max_hp,4)});
+    G.party.forEach((p,i)=>{const n=SPRITE_FOR[p.job]||'warrior',x=232+i*6,y=70+i*30,me=G.turn===i&&G.mode==='battle';
+      if(!p.alive){c.save();c.translate(x+16,y+40);c.rotate(-Math.PI/2);sprite(c,n,-16,-16,2,false,'#555');c.restore();return}
+      const hitMe=flash&&gFlash.who.includes(p.name)&&!gFlash.who.startsWith(p.name);
+      sprite(c,n,x-(me?8:0)+(hitMe?Math.random()*4-2:0),y+bob(i),2,false,hitMe&&Math.floor(performance.now()/60)%2?'#ffffff':null)});
+    if(G.mode==='defeat'){c.fillStyle='rgba(0,0,0,.55)';c.fillRect(0,0,W,H);c.fillStyle='#ff7d8d';c.font='12px "Press Start 2P"';c.textAlign='center';c.fillText('GAME OVER',W/2,H/2);c.textAlign='left'}}
+  else{
+    if(['Bat Cave','Crypt','Treasury'].includes(room))sprite(c,(G.looted||[]).includes(room)?'open':'chest',140,112,2.5);
+    if(room==='Save Shrine')sprite(c,'crystal',144,70+bob(3),2.5);
+    if(room==='Throne Room'&&G.mode==='won')sprite(c,'crown',136,40+bob(4),3);
+    [['warrior',120],['mage',150],['thief',180]].forEach(([n,x],k)=>{const p=G.party[k];sprite(c,n,x,126+bob(k),2,false,p&&!p.alive?'#555':null)});
+    // the auto-map, from your explore()
+    c.fillStyle='rgba(5,5,26,.75)';c.fillRect(236,4,80,62);c.strokeStyle='#e9edff';c.lineWidth=1;c.strokeRect(236.5,4.5,79,61);
+    const mp=(r)=>{const[x,y]=ROOMPOS[r];return[240+(x-100)*0.62,8+y*0.33]};
+    c.strokeStyle='#6c76c9';Object.entries(EXITS).forEach(([r,ex])=>ex.forEach(n=>{const[a,b]=mp(r),[d,e]=mp(n);c.beginPath();c.moveTo(a,b);c.lineTo(d,e);c.stroke()}));
+    (G.map||[]).forEach(r=>{const[x,y]=mp(r);c.fillStyle=r===room?'#f2c14e':(G.cleared||[]).includes(r)?'#5fd38d':'#b3bcee';c.fillRect(x-3,y-3,6,6)})}
+  drawFrame()}
+function drawFrame(){c0=gx;c0.fillStyle='#e9edff';c0.font='8px "Press Start 2P"';c0.fillText(G?G.room.toUpperCase():'',6,12)}
+let c0=null;
+function gameLoop(t){if(gOpen)drawGame(t);requestAnimationFrame(gameLoop)}
+
+/* go */
+icon('bitCv','bit');icon('crownCv','crown');
+if(!QUESTS.some(q=>q.id===state.cur))state.cur='q1';
+ENGINE.boot();load();requestAnimationFrame(sceneLoop);requestAnimationFrame(gameLoop);
+window.kgBeforeUpdate=()=>{try{save()}catch(_){}};
+window.__pq={get status(){return ENGINE.status},runQuest,load,state:()=>state,setCur:id=>{state.cur=id;load()},openGame,get G(){return G},gcall,applyState};
+})();
+</script>
+
+<!-- Kralnu Games install kit: Install button, Android/desktop prompt and iPhone instructions -->
+<style id="kg-install-style">
+html:not(.kg-can-install) [data-install]{display:none!important}
+.kg-sheet{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:2147483000;width:min(420px,calc(100% - 24px));background:#101a6b;color:#f4f6ff;border:3px solid #e9edff;border-radius:16px;padding:14px 16px;box-shadow:0 12px 30px rgba(0,0,0,.35);font:15px/1.45 'Nunito Sans',system-ui,sans-serif;display:grid;gap:10px;text-align:left}
+.kg-sheet b{font-size:17px}
+.kg-sheet p{margin:0}
+.kg-row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.kg-row button{font:inherit;font-weight:700;border-radius:999px;padding:9px 16px;cursor:pointer;border:2px solid #2e3843;background:transparent;color:inherit}
+.kg-row .kg-yes{background:#f2c14e;border-color:#f2c14e;color:#1d1508}
+.kg-row button:focus-visible{outline:3px solid #ef7434;outline-offset:2px}
+</style>
+<script id="kg-install">
+(function(){
+  var NAME='Python Quest',KEY='pq-install-snooze',AUTO=30000;
+  var evt=null,sheet=null,root=document.documentElement;
+  var ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  function standalone(){return matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true}
+  function can(){return !standalone()&&(!!evt||ios)}
+  function sync(){root.classList.toggle('kg-can-install',can())}
+  function snoozed(){try{return Date.now()<(+localStorage.getItem(KEY)||0)}catch(e){return false}}
+  function snooze(days){try{localStorage.setItem(KEY,String(Date.now()+days*864e5))}catch(e){}}
+  function close(){if(sheet){sheet.remove();sheet=null}}
+  function show(auto){close();var iosHelp=!evt&&ios;sheet=document.createElement('div');sheet.className='kg-sheet';sheet.setAttribute('role','dialog');sheet.setAttribute('aria-label','Install '+NAME);
+    sheet.innerHTML='<b>Install '+NAME+'?</b><p>'+(iosHelp?'In Safari, tap the <b>Share</b> button, then <b>Add to Home Screen</b>. It then opens full screen and works offline.':'Put it on your home screen and play full screen like a proper app, even without a signal.')+'</p><div class="kg-row"><button type="button" class="kg-no">'+(iosHelp?'Got it':'Not now')+'</button>'+(iosHelp?'':'<button type="button" class="kg-yes">Install</button>')+'</div>';
+    document.body.appendChild(sheet);
+    sheet.querySelector('.kg-no').onclick=function(){snooze(auto?3:1);close()};
+    var y=sheet.querySelector('.kg-yes');if(y){y.onclick=install;y.focus()}}
+  function install(){close();var e=evt;evt=null;if(!e){sync();return}e.prompt();Promise.resolve(e.userChoice).then(sync,sync)}
+  addEventListener('beforeinstallprompt',function(e){e.preventDefault();evt=e;sync();if(AUTO&&!snoozed())setTimeout(function(){if(evt&&!sheet&&!standalone())show(true)},AUTO)});
+  addEventListener('appinstalled',function(){evt=null;sync();close()});
+  document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('[data-install]');if(!b)return;e.preventDefault();e.stopPropagation();if(evt)install();else if(ios)show(false)},true);
+  sync();
+  window.KralnuInstall={can:can,open:function(){show(false)}};
+  if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
+})();
+</script>
+
+<style id="kg-update-style">
+.kg-upd{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translate(-50%,calc(-100% - 24px));transition:transform .35s ease;z-index:2147483001;width:min(440px,calc(100% - 20px));box-sizing:border-box;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#16202b;color:#f1f4f8;border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:10px 10px 10px 14px;box-shadow:0 10px 28px rgba(0,0,0,.4);font:600 14px/1.35 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;text-align:left;letter-spacing:0;text-transform:none}
+.kg-upd.on{transform:translate(-50%,0)}
+.kg-upd span{flex:1 1 160px}
+.kg-upd button{font:inherit;border-radius:999px;padding:8px 14px;cursor:pointer;border:1px solid rgba(255,255,255,.25);background:transparent;color:inherit;white-space:nowrap;width:auto;margin:0}
+.kg-upd .kg-go{background:#f2c14e;border-color:#f2c14e;color:#1d1a0e}
+.kg-upd button:focus-visible{outline:3px solid #f2c14e;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.kg-upd{transition:none}}
+</style>
+<script id="kg-update">
+// Kralnu Games update check. When you push an update, change the game's version
+// AND version.json to the same new value; players then get a "new version" notice.
+(function(){
+  var NAME="Python Quest",BUILD="2026.11.10",CACHES=["pythonquest-"],CHECK=true;
+  var path=location.pathname,dir=path.replace(/[^/]*$/,''),last=0,bar=null,busy=false;
+  if(/^\?v=\d+$/.test(location.search)){try{history.replaceState(history.state,'',path+location.hash)}catch(e){}}
+  function build(){return String(window.kgBuild!=null?window.kgBuild:BUILD)}
+  function skipped(v){try{return sessionStorage.getItem('kg-upd-skip')===v}catch(e){return false}}
+  function hide(){if(!bar)return;var b=bar;bar=null;b.classList.remove('on');setTimeout(function(){b.remove()},400)}
+  function note(html,buttons){hide();bar=document.createElement('div');bar.className='kg-upd';bar.setAttribute('role','status');
+    bar.innerHTML='<span>'+html+'</span>'+buttons;document.body.appendChild(bar);
+    var b=bar;requestAnimationFrame(function(){requestAnimationFrame(function(){b.classList.add('on')})});return b}
+  function latest(){return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()})}
+  function now(){if(busy)return;busy=true;
+    // Only clear the offline copy once we know the newest version can be downloaded.
+    latest().then(function(){
+      try{window.kgBeforeUpdate&&window.kgBeforeUpdate()}catch(e){}
+      var jobs=[];
+      try{if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations)jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.filter(function(r){return r.scope.indexOf(location.origin+dir)===0}).map(function(r){return r.unregister()}))}))}catch(e){}
+      try{if(window.caches)jobs.push(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return CACHES.some(function(p){return k.indexOf(p)===0})}).map(function(k){return caches.delete(k)}))}))}catch(e){}
+      var done=false,go=function(){if(done)return;done=true;location.replace(path+'?v='+Date.now())};
+      Promise.all(jobs).then(go,go);setTimeout(go,3000);
+    },function(){busy=false;
+      var b=note('No connection right now. Get online, then try again.','<button type="button" class="kg-later">OK</button>');
+      b.querySelector('.kg-later').onclick=hide;setTimeout(function(){if(bar===b)hide()},6000);
+    });
+  }
+  function show(v){if(bar||skipped(v))return;
+    var b=note('A new version of '+NAME+' is ready.','<button type="button" class="kg-later">Later</button><button type="button" class="kg-go">Update</button>');
+    b.querySelector('.kg-go').onclick=now;
+    b.querySelector('.kg-later').onclick=function(){try{sessionStorage.setItem('kg-upd-skip',v)}catch(e){}hide()};
+  }
+  function check(force){if(!CHECK)return;var t=Date.now();if(!force&&t-last<6e5)return;last=t;
+    latest().then(function(j){if(j&&j.version!=null&&String(j.version)!==build())show(String(j.version))}).catch(function(){})}
+  document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('[data-get-latest]');if(!b)return;e.preventDefault();e.stopPropagation();now()},true);
+  addEventListener('load',function(){setTimeout(function(){check(true)},4000)});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)check(false)});
+  setInterval(function(){if(!document.hidden)check(false)},18e5);
+  window.KralnuUpdate={now:now,check:function(){check(true)},build:build};
+})();
+</script>
+</body>
+</html>
