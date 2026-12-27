@@ -64,6 +64,7 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
 .badge{background:rgba(5,5,26,.85);border:2px solid #4b55a8;border-radius:6px;padding:4px 7px;font-size:12px;line-height:1.3;max-width:100%}
 .badge span{display:block;color:var(--muted);font-size:11px}
 .badge b{font-family:var(--mono);font-weight:400;word-break:break-word}
+.scene:has(.badge.right,.badge.wrong) .tag{display:none}
 .badge.right{border-color:var(--ok)}
 .badge.wrong{border-color:var(--bad)}
 
@@ -100,14 +101,23 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
 .btn{font-family:var(--pix);font-size:11px;border:3px solid var(--edge);border-radius:8px;padding:12px 14px;background:#141a52;color:var(--ink);box-shadow:0 0 0 2px #05051a}
 .btn.go{background:var(--gold);color:#1d1508;border-color:#fff3c4}
 .btn:disabled{opacity:.5;cursor:not-allowed}
+.running{display:flex;align-items:center;gap:10px;padding:0 12px 12px}
+.running span{flex:1;font-weight:700}
+.btn.stop{border-color:var(--bad);color:var(--bad)}
+.hints{display:grid;gap:8px;padding:0 12px 12px}
+.hints:empty{display:none}
+.hint{background:rgba(5,5,26,.55);border-left:4px solid var(--gold);border-radius:6px;padding:8px 12px;font-size:15px;line-height:1.45;scroll-margin:14px}
+.hint b{font-family:var(--pix);font-size:9px;color:var(--gold);margin-right:10px}
 
 .console pre{margin:0;font-family:var(--mono);font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word;min-height:3em;max-height:420px;overflow:auto}
 .console .dim{color:var(--dim)}
 .console .err{color:var(--bad)}
 .console .ok{color:var(--ok)}
 .console .chain{color:#ffb38a}
+.console .says{display:block;margin-top:8px;padding-left:10px;border-left:4px solid var(--gold);font-family:var(--body);font-size:15px;scroll-margin:18px}
 .note{margin:0 0 8px;font-size:14px;color:var(--muted)}
 
+.reward{scroll-margin:14px}
 .reward h3{font-family:var(--pix);font-size:13px;color:var(--gold);margin:0 0 10px}
 .reward p{margin:0 0 8px}
 .reward ul{margin:0 0 12px;padding-left:20px}
@@ -173,7 +183,7 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
       <button class="mini" id="soundBtn" type="button">Sound on</button>
     </div>
   </header>
-  <p class="trilogy">Part three of the trilogy. <a href="../kitchen-coder/">Python Kitchen</a> taught you to write code and <a href="../garage-code/">Garage Code</a> taught you to fix it. Now build a game with it, and play it at the end.</p>
+  <p class="trilogy">Part three of the trilogy. <a href="https://kralnugames.com/kitchen-coder/" target="_blank" rel="noopener">Python Kitchen</a> taught you to write code and <a href="https://kralnugames.com/garage-code/" target="_blank" rel="noopener">Garage Code</a> taught you to fix it. Now build a game with it, and play it at the end.</p>
 
   <nav class="log" id="log" aria-label="Quest log"></nav>
 
@@ -187,6 +197,8 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
     <canvas id="bitCv" width="16" height="16" aria-hidden="true"></canvas>
     <div><div class="who">BIT · THE CARTRIDGE FAIRY</div><p id="bit"></p></div>
   </section>
+
+  <section class="win reward" id="reward" hidden></section>
 
   <section class="win sheet" aria-label="Quest">
     <div class="qno"><span id="qno">QUEST 01</span><span id="qact">ACT 1</span></div>
@@ -209,6 +221,8 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
       <button class="btn" id="hintBtn" type="button">Ask Bit · 10 Kb</button>
       <button class="btn go" id="runBtn" type="button" disabled>Run quest</button>
     </div>
+    <div class="running" id="running" hidden><span role="status">Still running… <i id="runSecs" aria-hidden="true"></i></span><button class="btn stop" id="stopBtn" type="button">Stop</button></div>
+    <div class="hints" id="hints"></div>
   </section>
 
   <section class="win console" aria-label="Console">
@@ -216,8 +230,6 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
     <p class="note" id="engineNote" hidden></p>
     <pre id="out" aria-live="polite"></pre>
   </section>
-
-  <section class="win reward" id="reward" hidden></section>
 
   <section class="win bonus-card" id="bonusCard">
     <canvas id="crownCv" width="16" height="16" aria-hidden="true"></canvas>
@@ -240,7 +252,7 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
       <h2>EMBER CROWN</h2>
       <p>A tiny JRPG, running on the Python <b>you</b> wrote.</p>
       <ul class="gpieces" id="gPieces"></ul>
-      <div class="gcmds" style="margin-top:12px"><button type="button" id="gNew">New game</button><button type="button" id="gCont" disabled>Continue</button></div>
+      <div class="gcmds" style="margin-top:12px"><button type="button" id="gRes" hidden>Carry on</button><button type="button" id="gNew">New game</button><button type="button" id="gCont" disabled>Continue</button></div>
     </div>
     <div class="win gmsg" id="gMsg" hidden></div>
     <div class="grow" id="gRow" hidden>
@@ -309,31 +321,36 @@ function sceneLoop(t){sceneT=t;drawScene();requestAnimationFrame(sceneLoop)}
 function sceneFlash(kind,ms){sceneFx={kind,until:performance.now()+ms}}
 
 /* ================= engine: real Python in a worker ================= */
-let busy=false;const runBtn=$('runBtn');
+let busy=false,targetMissing=false;const runBtn=$('runBtn');
 const ENGINE=(()=>{
   let worker=null,ready=null,status='loading',version='',seq=0,slowT=null;const pending=new Map();
   function setStatus(st,detail){status=st;
     $('engine').textContent=st==='ready'?`Python ${version} · Ctrl+Enter runs`:st==='failed'?"Python didn't load":st==='restarting'?'Restarting the engine…':'Waking the engine…';
     runBtn.disabled=st!=='ready'||busy;const note=$('engineNote');
-    if(st==='ready'){note.hidden=true;clearTimeout(slowT)}
+    if(st==='ready'){note.hidden=true;clearTimeout(slowT);if(targetMissing)showTarget()}
     else if(st==='failed'){note.hidden=false;note.innerHTML=`<b>Python couldn't load.</b> Check your connection, then <button type="button" class="linkbtn" id="engineRetry">try again</button>.`;$('engineRetry').onclick=()=>boot()}
     else if(st==='loading'){clearTimeout(slowT);slowT=setTimeout(()=>{if(status==='loading'){note.hidden=false;note.innerHTML="<b>Waking the engine.</b> The first visit downloads real Python (about 10MB). After that it's saved on this device and works offline, and it's shared with Python Kitchen and Garage Code."}},2500)}}
   function boot(restarting){if(worker){try{worker.terminate()}catch(e){}}
     for(const p of pending.values()){clearTimeout(p.t);p.res({out:'',used:[],error:{type:'EngineError',msg:'The engine restarted.',line:null,stack:[]}})}pending.clear();
-    setStatus(restarting?'restarting':'loading');kitBuilt=false;
+    setStatus(restarting?'restarting':'loading');kitBuilt=false;G=null; // a game in progress lives in the engine, so it ends with it
+   
     try{worker=new Worker('pq-worker.js')}catch(e){setStatus('failed');ready=Promise.reject(e);ready.catch(()=>{});return}
     ready=new Promise((resolve,reject)=>{
       worker.onmessage=e=>{const m=e.data||{};
         if(m.type==='ready'){version=m.version||'3';setStatus('ready');resolve()}
         else if(m.type==='fail'){setStatus('failed',m.msg);reject(new Error(m.msg))}
+        else if(m.type==='part'){const p=pending.get(m.id);if(p){p.out+=m.s;if(p.onPart)p.onPart(p.out)}}
         else if(m.type==='result'){const p=pending.get(m.id);if(p){pending.delete(m.id);clearTimeout(p.t);let r;try{r=JSON.parse(m.res)}catch(err){r={out:'',used:[],error:{type:'EngineError',msg:String(err),line:null,stack:[]}}}p.res(r)}}};
       worker.onerror=e=>{e.preventDefault&&e.preventDefault();setStatus('failed');reject(new Error('worker error'))}});
     ready.catch(()=>{})}
-  async function send(msg,limit){
+  // Cut short (time limit or the Stop button): keep whatever was printed before that.
+  function cutShort(id,type,msg){const p=pending.get(id);if(!p)return;pending.delete(id);clearTimeout(p.t);p.res({out:p.out,used:[],error:{type,msg,line:null,stack:[]}})}
+  function stop(){if(!pending.size)return;for(const id of [...pending.keys()])cutShort(id,'Stopped','');boot(true)}
+  async function send(msg,limit,onPart){
     if(status!=='ready'){try{await ready}catch(e){return{out:'',used:[],error:{type:'EngineError',msg:"Python isn't loaded yet.",line:null,stack:[]}}}}
-    const id=++seq;return new Promise(res=>{const t=setTimeout(()=>{pending.delete(id);res({out:'',used:[],error:{type:'TimeLimit',msg:'ran too long and was switched off',line:null,stack:[]}});boot(true)},limit);
-      pending.set(id,{res,t});worker.postMessage(Object.assign({id},msg))})}
-  return{boot,run:(code,setup,after)=>send({kind:'run',code,setup:setup||'',after:after||''},4000),
+    const id=++seq;return new Promise(res=>{const t=setTimeout(()=>{cutShort(id,'TimeLimit','ran too long and was switched off');boot(true)},limit);
+      pending.set(id,{res,t,out:'',onPart});worker.postMessage(Object.assign({id},msg))})}
+  return{boot,stop,run:(code,setup,after,onPart)=>send({kind:'run',code,setup:setup||'',after:after||''},4000,onPart),
     build:(blocks,pieces)=>send({kind:'build',blocks,pieces},8000),game:(op,args)=>send({kind:'game',op,args:JSON.stringify(args||{})},8000),
     get status(){return status}}})();
 const lines=s=>{const a=String(s||'').replace(/\r/g,'').split('\n');if(a.length&&a[a.length-1]==='')a.pop();return a};
@@ -348,6 +365,7 @@ const setupFor=(q,t)=>q.kit.map(b=>KITD[b]||'').join('\n')+'\n'+t.data;
 /* Bit explains Python's real error messages in plain English */
 function explain(e){const t=e.type,m=e.msg||'';
   if(t==='TimeLimit'||(t==='RuntimeError'&&/too much printing/.test(m)))return"It just kept going, so I had to freeze it! A loop never finishes: something inside it has to change so it can stop.";
+  if(t==='Stopped')return"You switched it off. If it was never going to finish, look for a loop where nothing inside it changes.";
   if(t==='RecursionError')return"A function kept calling itself, again and again, until Python gave up. It needs a point where it stops. Look at the chain below.";
   if(t==='EngineError')return`The engine had a hiccup: ${m}`;
   if(t==='SyntaxError'){if(/never closed/.test(m))return"A bracket's been opened and never closed.";if(/expected ':'/.test(m))return"That line needs a colon on the end.";
@@ -367,6 +385,7 @@ function explain(e){const t=e.type,m=e.msg||'';
 /* ================= state ================= */
 let state={cur:'q1',unlocked:0,xp:0,gil:0,done:[],code:{},won:{},hints:{},sound:true,streak:0};
 try{const s=JSON.parse(localStorage.getItem('python-quest-v1')||'null');if(s&&typeof s==='object')state=Object.assign(state,s)}catch(e){}
+if(!state.kept||typeof state.kept!=='object')state.kept={};
 const save=()=>{try{localStorage.setItem('python-quest-v1',JSON.stringify(state))}catch(e){}};
 const cur=()=>QUESTS.find(q=>q.id===state.cur)||QUESTS[0];
 const idx=id=>QUESTS.findIndex(q=>q.id===id);
@@ -391,7 +410,9 @@ function sfx(kind){if(!state.sound)return;try{ac=ac||new(window.AudioContext||wi
 
 /* ================= quest screen ================= */
 const codeEl=$('code'),gutter=$('gutter'),out=$('out');let errLine=0,typeT=null;
-function bit(t){clearInterval(typeT);const p=$('bit');if(reduce){p.textContent=t;return}p.textContent='';let i=0;typeT=setInterval(()=>{p.textContent=t.slice(0,++i);if(i%3===0)sfx('blip');if(i>=t.length)clearInterval(typeT)},16)}
+function bit(t){clearInterval(typeT);const p=$('bit');p.style.minHeight='';p.textContent=t;if(reduce)return;
+  p.style.minHeight=p.offsetHeight+'px';p.textContent=''; // full size first, so the page doesn't shift while she types
+  let i=0;typeT=setInterval(()=>{p.textContent=t.slice(0,++i);if(i%3===0)sfx('blip');if(i>=t.length)clearInterval(typeT)},16)}
 function setPurse(bump){$('gil').innerHTML='<i class="kb"></i>'+state.gil+' Kb';$('lvl').textContent='Lv '+level();const into=state.xp%XP_PER_LEVEL;$('exp').style.width=(level()>=20?100:into/XP_PER_LEVEL*100)+'%';
   if(bump){const g=$('gil');g.classList.remove('bump');void g.offsetWidth;g.classList.add('bump')}}
 function renderLog(){const box=$('log');box.innerHTML='';let lastAct=null;
@@ -399,7 +420,7 @@ function renderLog(){const box=$('log');box.innerHTML='';let lastAct=null;
     const b=document.createElement('button');b.type='button';b.className='chip'+(state.done.includes(q.id)?' done':'');b.innerHTML=`<span class="n">${String(i+1).padStart(2,'0')}</span><span class="t"></span>`;b.querySelector('.t').textContent=q.title;
     b.disabled=i>state.unlocked;b.setAttribute('aria-current',q.id===state.cur?'true':'false');b.onclick=()=>{if(busy)return;state.cur=q.id;save();load()};box.appendChild(b)});
   const bb=document.createElement('button');bb.type='button';bb.className='chip bonus';bb.textContent=allDone()?'★ Ember Crown':'★ Bonus (locked)';bb.disabled=!allDone();bb.onclick=openGame;box.appendChild(bb);
-  const a=box.querySelector('[aria-current="true"]');if(a)a.scrollIntoView({block:'nearest',inline:'nearest'})}
+  slideTo(box,box.querySelector('[aria-current="true"]'))}
 function renderBonus(){const n=QUESTS.filter(q=>state.done.includes(q.id)).length;$('bonusProg').style.width=(n/QUESTS.length*100)+'%';
   const b=$('bonusBtn');b.disabled=!allDone();b.textContent=allDone()?'Play Ember Crown':`${n} of ${QUESTS.length} quests`;
   $('bonusText').textContent=allDone()?"You finished the game! Every piece you built is wired in. Go and play it.":"Finish all 20 quests and the JRPG you've been building becomes a real game, running on your own code."}
@@ -412,6 +433,15 @@ async function expected(q){if(expectedCache.has(q.id))return expectedCache.get(q
     if(r.error)return null;res.push(lines(r.out))}
   expectedCache.set(q.id,res);return res}
 
+/* Bit's hints sit under the button once you've asked for them, and stay there */
+function renderHints(){const q=cur(),n=Math.min(state.hints[q.id]||0,q.hints.length),none=n>=q.hints.length;
+  $('hints').innerHTML=q.hints.slice(0,n).map((h,i)=>`<div class="hint"><b>HINT ${i+1}</b>${esc(h)}</div>`).join('');
+  $('hintBtn').disabled=none;$('hintBtn').textContent=none?'No more hints':state.gil>=10?'Ask Bit · 10 Kb':'Ask Bit · free'}
+/* What the game should print. If Python wasn't there to work it out, it's tried again when the engine starts. */
+async function showTarget(){const q=cur();targetMissing=false;$('target').textContent='…';const want=await expected(q);if(cur()!==q)return;
+  if(want){$('target').textContent=want[0].join('\n');return}
+  if(ENGINE.status==='ready'){$('target').textContent='(this quest has a problem of its own)';return}
+  targetMissing=true;$('target').textContent='This shows up once Python has loaded.'}
 async function load(){const q=cur(),i=idx(q.id);
   $('qno').textContent=`QUEST ${String(i+1).padStart(2,'0')}`;$('qact').textContent=`ACT ${q.act}`;$('actName').textContent=`Act ${q.act}`;$('sceneTag').textContent=`ACT ${q.act} · ${ACTS[q.act].toUpperCase()}`;
   $('qTitle').innerHTML=esc(q.title)+(q.boss?'<span class="boss">BOSS</span>':'');
@@ -421,14 +451,15 @@ async function load(){const q=cur(),i=idx(q.id);
   codeEl.value=state.code[q.id]??q.starter;errLine=0;sync();
   out.innerHTML=`<span class="dim">Press Run quest to try the code${q.tests.length>1?` on all ${q.tests.length} test saves`:''}.</span>`;$('runs').textContent='';
   $('reward').hidden=true;bit(q.intro);renderHud(q);renderLog();renderBonus();setPurse();
-  $('hintBtn').textContent=state.gil>=10?'Ask Bit · 10 Kb':'Ask Bit · free';
-  if(q.test_mode){$('targetLabel').textContent='YOUR TESTS SHOULD';$('target').textContent=q.tests.map(t=>t.expect==='pass'?`✓ pass on ${t.label}`:`✗ catch the ${t.label.replace(/^bug: /,'bug where it ')}`).join('\n');return}
-  $('targetLabel').textContent=q.tests.length>1?'SAVE 1 SHOULD PRINT':'THE GAME SHOULD PRINT';$('target').textContent='…';
-  const want=await expected(q);if(cur()!==q)return;$('target').textContent=want?want[0].join('\n'):'(this quest has a problem of its own)'}
+  renderHints();
+  if(q.test_mode){targetMissing=false;$('targetLabel').textContent='YOUR TESTS SHOULD';$('target').textContent=q.tests.map(t=>t.expect==='pass'?`✓ pass on ${t.label}`:`✗ catch the ${t.label.replace(/^bug: /,'bug where it ')}`).join('\n');return}
+  $('targetLabel').textContent=q.tests.length>1?'SAVE 1 SHOULD PRINT':'THE GAME SHOULD PRINT';return showTarget()}
 
-function sync(){const n=codeEl.value.split('\n').length;let h='';for(let i=1;i<=n;i++)h+=i===errLine?`<span class="e">${i}</span>\n`:i+'\n';gutter.innerHTML=h;gutter.scrollTop=codeEl.scrollTop}
+function sync(){const n=codeEl.value.split('\n').length;let h='';for(let i=1;i<=n;i++)h+=i===errLine?`<span class="e">${i}</span>\n`:i+'\n';gutter.innerHTML=h;gutter.scrollTop=codeEl.scrollTop;$('resetBtn').textContent=canUndo()?'Undo reset':'Reset code'}
+const canUndo=()=>{const q=cur();return state.kept[q.id]!=null&&codeEl.value===q.starter};
 let saveT;
-codeEl.addEventListener('input',()=>{errLine=0;sync();clearTimeout(saveT);saveT=setTimeout(()=>{state.code[state.cur]=codeEl.value;save()},300)});
+codeEl.addEventListener('input',()=>{errLine=0;sync();state.code[state.cur]=codeEl.value;clearTimeout(saveT);saveT=setTimeout(save,300)});
+addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 codeEl.addEventListener('scroll',()=>{gutter.scrollTop=codeEl.scrollTop});
 function insertInto(el,txt,back){const s=el.selectionStart,e=el.selectionEnd;el.setRangeText(txt,s,e,'end');if(back){const p=el.selectionEnd-back;el.setSelectionRange(p,p)}el.focus({preventScroll:true});el.dispatchEvent(new Event('input'))}
 codeEl.addEventListener('keydown',e=>{
@@ -439,11 +470,31 @@ const KEYS=[['⇥','    ',0,'Indent'],['( )','()',1],['" "','""',1],[':',':',0],
 KEYS.forEach(([lab,txt,back,aria])=>{const b=document.createElement('button');b.type='button';b.className='key';b.textContent=lab;if(aria)b.setAttribute('aria-label',aria);b.addEventListener('pointerdown',e=>e.preventDefault());b.addEventListener('click',()=>insertInto(codeEl,txt,back));$('keys').appendChild(b)});
 
 async function line(t,cls,ms=140){const s=document.createElement('span');if(cls)s.className=cls;s.textContent=t+'\n';out.appendChild(s);out.scrollTop=out.scrollHeight;await sleep(ms)}
-async function showError(e){errLine=e.hidden?0:(e.line||0);sync();
+/* Bit's verdict goes in the console as well as her speech bubble, which is usually off the top of the screen by now */
+function tell(t){bit(t);const s=document.createElement('span');s.className='says';s.setAttribute('aria-hidden','true');s.textContent='Bit: '+t;out.appendChild(s);follow(s)}
+/* Runs the player's code. If it takes more than a moment, the output shows as it's printed, with a timer and a Stop button. */
+async function runLive(code,setup,after){const box=$('running'),live=document.createElement('span'),t0=performance.now();let text='',fresh=false;
+  const tick=setInterval(()=>{const ms=performance.now()-t0;if(ms<400)return;$('runSecs').textContent=Math.floor(ms/1000)+'s';
+    if(box.hidden){box.hidden=false;out.appendChild(live);box.scrollIntoView({block:'nearest'})}
+    if(fresh){fresh=false;live.textContent=text.length>4000?'…\n'+text.slice(-4000).replace(/^.*\n/,''):text}},100);
+  const r=await ENGINE.run(code,setup,after,t=>{text=t;fresh=true});
+  clearInterval(tick);box.hidden=true;live.remove();r.slow=performance.now()-t0>400;return r}
+$('stopBtn').onclick=()=>ENGINE.stop();
+/* Prints a run's output line by line, but never spends more than about a second on it */
+async function printOut(r,gap,max){const ls=lines(r.out),n=Math.min(ls.length,max),ms=r.slow?0:Math.min(gap,1200/n);
+  for(const l of ls.slice(0,n))await line(l,'',ms);
+  if(ls.length>n)await line(`… and ${ls.length-n} more line${ls.length-n===1?'':'s'}`,'dim',0)}
+/* Keep the result in view, unless the player has scrolled off somewhere else */
+const onScreen=el=>{const r=el.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight};
+function follow(el){if(el&&(onScreen(runBtn)||onScreen(out)))el.scrollIntoView({behavior:reduce?'auto':'smooth',block:'nearest'})}
+/* Slide a row of chips sideways to the current one, without moving the page */
+function slideTo(box,el){if(!el)return;const b=box.getBoundingClientRect(),e=el.getBoundingClientRect();box.scrollLeft+=e.left-b.left-(b.width-e.width)/2}
+async function showError(e){if(e.type==='Stopped'){await line('Switched off','err',0);tell(explain(e));return}
+  errLine=e.hidden?0:(e.line||0);sync();
   await line(e.type==='TimeLimit'?'Frozen: it ran too long':`${e.line?'Line '+e.line+' · ':''}${e.type}${e.msg?': '+e.msg:''}`,'err',40);
   if(e.stack&&e.stack.length>1){await line('Call chain (read from the bottom up):','chain',30);
     for(const f of e.stack)await line(`  line ${f.line} in ${f.fn==='<module>'?'the main code':f.fn+'()'}${f.times>1?` × ${f.times}`:''}`,'chain',30)}
-  sceneFlash('err',900);sfx('err');state.streak=0;bit(explain(e)+(e.line&&!e.hidden?` Check line ${e.line}.`:''))}
+  sceneFlash('err',900);sfx('err');state.streak=0;tell(explain(e)+(e.line&&!e.hidden?` Check line ${e.line}.`:''))}
 function check(q,runs,want){const fleet=runs.length>1;
   for(let i=0;i<runs.length;i++){const got=lines(runs[i].out),w=want[i],who=fleet?`Save ${i+1}: `:'';
     for(let k=0;k<Math.max(got.length,w.length);k++){
@@ -453,28 +504,27 @@ function check(q,runs,want){const fleet=runs.length>1;
         return{ok:false,msg:`${who}line ${k+1} reads "${got[k]}" but should read "${w[k]}".${tip}`}}}}
   const used=runs[0].used||[];for(const[need,msg]of q.require||[])if(!used.includes(need))return{ok:false,msg};return{ok:true}}
 
-async function runQuest(){if(busy||ENGINE.status!=='ready')return;busy=true;runBtn.disabled=true;await kitReady;
+async function runQuest(){if(busy||ENGINE.status!=='ready')return;busy=true;runBtn.disabled=true;runBtn.textContent='Running…';await kitReady;
   const q=cur(),code=codeEl.value;state.code[q.id]=code;save();
   out.innerHTML='';errLine=0;sync();$('reward').hidden=true;renderHud(q);bit("Let's see if it works…");
   const want=await expected(q);if(!want){await line('This quest has a problem of its own. Try another.','err',0);return finish()}
   const fleet=q.tests.length>1;$('runs').textContent=fleet?`${q.tests.length} SAVES`:'';const runs=[],res=[];
   for(let i=0;i<q.tests.length;i++){const t=q.tests[i];if(fleet)await line(`Save ${i+1} · ${t.label}`,'dim',180);
-    const r=await ENGINE.run(code,setupFor(q,t),q.after);runs.push(r);
-    for(const l of lines(r.out).slice(0,50))await line(l,'',fleet?60:110);
-    if(lines(r.out).length>50)await line(`… and ${lines(r.out).length-50} more lines`,'dim',30);
+    const r=await runLive(code,setupFor(q,t),q.after);runs.push(r);
+    await printOut(r,fleet?60:110,50);
     if(q.test_mode){const caught=r.error&&r.error.type==='AssertionError';
       if(r.error&&!caught){await showError(r.error);return finish()}
       const right=t.expect==='catch'?caught:!r.error&&lines(r.out).includes('All tests passed');
       if(caught)await line(t.expect==='catch'?'✓ AssertionError: your tests caught it!':`✗ AssertionError on the real damage(): a test is wrong`,t.expect==='catch'?'ok':'err',80);
       res[i]={text:caught?'caught':'all passed',right};renderHud(q,res);
       if(!right){await line('✗ Quest not complete','err',0);sceneFlash('err',600);sfx('fail');state.streak=0;save();
-        bit(t.expect==='catch'?`Your tests passed against the broken copy (${t.label.replace(/^bug: /,'')}), so they didn't catch it. Add an assert that fails when the code is wrong.`:`Your tests fail on the real damage(), which is right. A test should only fail when something's broken.`);return finish()}
+        tell(t.expect==='catch'?`Your tests passed against the broken copy (${t.label.replace(/^bug: /,'')}), so they didn't catch it. Add an assert that fails when the code is wrong.`:`Your tests fail on the real damage(), which is right. A test should only fail when something's broken.`);return finish()}
       continue}
     if(r.error){await showError(r.error);return finish()}
     if(fleet){const w=want[i],g=lines(r.out);res[i]={text:g.length?g.slice(0,3).join(' / ')+(g.length>3?' …':''):'nothing',right:g.length===w.length&&g.every((x,k)=>x===w[k])};renderHud(q,res);await sleep(160)}}
   if(!q.test_mode){if(!runs.some(r=>lines(r.out).length))await line('(nothing printed)','dim');
-    const v=check(q,runs,want);if(!v.ok){await line('✗ Quest not complete','err',0);sceneFlash('err',600);sfx('fail');state.streak=0;save();bit("So close! It runs, but the result's off. "+v.msg);return finish()}}
-  else{const used=runs[0].used||[];for(const[need,msg]of q.require||[])if(!used.includes(need)){await line('✗ Quest not complete','err',0);bit(msg);return finish()}}
+    const v=check(q,runs,want);if(!v.ok){await line('✗ Quest not complete','err',0);sceneFlash('err',600);sfx('fail');state.streak=0;save();tell("So close! It runs, but the result's off. "+v.msg);return finish()}}
+  else{const used=runs[0].used||[];for(const[need,msg]of q.require||[])if(!used.includes(need)){await line('✗ Quest not complete','err',0);tell(msg);return finish()}}
   await line('✓ Quest complete!','ok',0);sceneFlash('win',1600);sfx('ok');
   const first=!state.done.includes(q.id),beforeLvl=level();let items=[];state.streak=(state.streak||0)+1;state.won[q.id]=code;
   if(first){let gil=q.gil;items.push(`+${q.xp} EXP`,`+${q.gil} Kb`);if(!state.hints[q.id]){gil+=10;items.push('+10 Kb no-hints bonus')}
@@ -491,18 +541,22 @@ async function runQuest(){if(busy||ENGINE.status!=='ready')return;busy=true;runB
   p.hidden=false;if(next)$('nextBtn').onclick=()=>{state.cur=next.id;save();load();scrollTo({top:0,behavior:reduce?'auto':'smooth'})};
   if($('playBtn'))$('playBtn').onclick=openGame;
   if(!next&&first)sfx('fanfare');
-  renderLog();renderBonus();finish()}
+  renderLog();renderBonus();finish();
+  p.scrollIntoView({behavior:reduce?'auto':'smooth',block:'end'})} // up to the party's celebration, with the Next quest button
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-function finish(){busy=false;runBtn.disabled=ENGINE.status!=='ready';$('hintBtn').textContent=state.gil>=10?'Ask Bit · 10 Kb':'Ask Bit · free'}
+function finish(){busy=false;runBtn.disabled=ENGINE.status!=='ready';runBtn.textContent='Run quest';renderHints()}
 runBtn.onclick=runQuest;
-$('resetBtn').onclick=()=>{const q=cur();codeEl.value=q.starter;delete state.code[q.id];save();errLine=0;sync();codeEl.focus()};
-$('hintBtn').onclick=()=>{const q=cur(),k=state.hints[q.id]||0,h=q.hints[Math.min(k,q.hints.length-1)];let pre='';
-  if(state.gil>=10){state.gil-=10;setPurse()}else pre="You're out of K-Buks, so this one's free! ";state.hints[q.id]=k+1;save();bit(pre+h);$('hintBtn').textContent=state.gil>=10?'Ask Bit · 10 Kb':'Ask Bit · free'};
+$('resetBtn').onclick=()=>{const q=cur();
+  if(canUndo()){codeEl.value=state.code[q.id]=state.kept[q.id];delete state.kept[q.id]}
+  else{if(codeEl.value!==q.starter)state.kept[q.id]=codeEl.value;codeEl.value=q.starter;delete state.code[q.id]}
+  save();errLine=0;sync();codeEl.focus({preventScroll:true})};
+$('hintBtn').onclick=()=>{const q=cur(),k=state.hints[q.id]||0,h=q.hints[k];if(k>=q.hints.length)return;let pre='';
+  if(state.gil>=10){state.gil-=10;setPurse()}else pre="You're out of K-Buks, so this one's free! ";state.hints[q.id]=k+1;save();bit(pre+h);renderHints();$('hints').lastElementChild.scrollIntoView({behavior:reduce?'auto':'smooth',block:'nearest'})};
 $('soundBtn').onclick=()=>{state.sound=!state.sound;save();$('soundBtn').textContent=state.sound?'Sound on':'Sound off';if(state.sound)sfx('coin')};
 $('soundBtn').textContent=state.sound?'Sound on':'Sound off';
 let resetArmed=false;
 $('resetAll').onclick=()=>{if(!resetArmed){resetArmed=true;$('resetAll').textContent='Tap again to wipe all progress';setTimeout(()=>{resetArmed=false;$('resetAll').textContent='Reset progress'},3000);return}
-  const snd=state.sound;state={cur:'q1',unlocked:0,xp:0,gil:0,done:[],code:{},won:{},hints:{},sound:snd,streak:0};save();try{localStorage.removeItem('python-quest-ember')}catch(e){}resetArmed=false;$('resetAll').textContent='Reset progress';load()};
+  const snd=state.sound;state={cur:'q1',unlocked:0,xp:0,gil:0,done:[],code:{},kept:{},won:{},hints:{},sound:snd,streak:0};save();try{localStorage.removeItem('python-quest-ember')}catch(e){}resetArmed=false;$('resetAll').textContent='Reset progress';load()};
 $('bonusBtn').onclick=openGame;
 
 /* ================= Ember Crown: the bonus game ================= */
@@ -512,20 +566,39 @@ const ROOMPOS={'Gate':[160,160],'Mossy Hall':[160,120],'Bat Cave':[110,120],'Cry
 const ROOMCOL={'Gate':['#2c2a4a','#3b5b3a'],'Mossy Hall':['#24402e','#3a5e3a'],'Bat Cave':['#1c1830','#3a3352'],'Crypt':['#2a2236','#4a4258'],'Save Shrine':['#1e3050','#3a5a8a'],'Treasury':['#3a2a12','#6a5022'],'Throne Room':['#2a0e2a','#5a1f3a']};
 const EXITS={'Gate':['Mossy Hall'],'Mossy Hall':['Gate','Bat Cave','Crypt'],'Bat Cave':['Mossy Hall'],'Crypt':['Mossy Hall','Save Shrine'],'Save Shrine':['Crypt','Treasury','Throne Room'],'Treasury':['Save Shrine'],'Throne Room':['Save Shrine']};
 const PIECES=[['character','Character class','Quest 3'],['warrior','Warrior','Quest 4'],['mage','Mage, Fire and NotEnoughMP','Quest 8'],['damage','damage() formula','Quest 6'],['turn_order','turn_order()','Quest 7'],['loot','combine_loot()','Quest 12'],['bag','Bag and ItemMissing','Quest 13'],['save','save_game()','Quest 14'],['load','load_game()','Quest 15'],['explore','explore() auto-map','Quest 17'],['item','Item and best_gear()','Quest 19'],['boss','Glitch King boss','Quest 20']];
-let kitReport={};
+let kitReport={},kitStale=false;
+/* Leaving mid-dungeon keeps your game: it carries on from the same spot until you start a new one or close the page */
+const inPlay=()=>!!G&&kitBuilt&&(G.mode==='explore'||G.mode==='battle');
+const isOpen=()=>!$('game').hidden;
+function closeIt(){closeGame()}
+/* The phone's Back button closes Ember Crown instead of leaving the game: opening it adds one step to the
+   browser's history, and closing it any other way takes that step off again. */
+let backStep=false,backBusy=false,backT,touched=false;
+try{backStep=!!(history.state&&history.state.kgOpen)}catch(e){}
+['pointerdown','keydown'].forEach(t=>document.addEventListener(t,()=>{touched=true},{once:true}));
+function syncBack(){clearTimeout(backT);backT=setTimeout(()=>{if(backBusy)return;const open=isOpen();
+  try{if(open&&!backStep&&touched){history.scrollRestoration='manual';history.pushState({kgOpen:1},'');backStep=true}
+    else if(!open&&backStep){backBusy=true;history.back();setTimeout(()=>{if(backBusy)backBusy=backStep=false},1000)}}catch(e){backBusy=false}},0)}
+addEventListener('popstate',e=>{const ours=backBusy;backBusy=false;backStep=!!(e.state&&e.state.kgOpen);
+  if(!backStep)try{history.scrollRestoration='auto'}catch(_){}
+  if(!ours&&isOpen()&&!backStep)closeIt();syncBack()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&isOpen())closeIt()});
 
-async function openGame(){if(!allDone())return;$('game').hidden=false;$('app').setAttribute('aria-hidden','true');gOpen=true;
-  $('gTitle').hidden=false;$('gMsg').hidden=true;$('gRow').hidden=true;$('gPieces').innerHTML='<li>Building the game from your code…</li>';
+async function openGame(){if(!allDone())return;$('game').hidden=false;$('app').setAttribute('aria-hidden','true');gOpen=true;syncBack();
+  $('gTitle').hidden=false;$('gMsg').hidden=true;$('gRow').hidden=true;$('gRes').hidden=!inPlay();$('gCont').textContent=inPlay()?'Load last save':'Continue';
   let hasSave=false;try{hasSave=!!localStorage.getItem('python-quest-ember')}catch(e){}$('gCont').disabled=!hasSave;
-  await kitReady;await buildKit();
-  $('gPieces').innerHTML=PIECES.map(([b,name,from])=>{const how=kitReport[b];return`<li class="${how==='yours'?'y':'f'}">${how==='yours'?'✓ Your':'↺ Backup'} ${esc(name)} <small>(${from})</small></li>`}).join('');
+  if(inPlay()){kitStale=true;return}
+  $('gPieces').innerHTML='<li>Building the game from your code…</li>';
+  await kitReady;await buildKit();if(ENGINE.status==='failed')$('gPieces').innerHTML="<li>Python hasn't loaded, so the game can't start yet. Check your connection and try again.</li>";
   drawGame()}
+function renderPieces(){$('gPieces').innerHTML=PIECES.map(([b,name,from])=>{const how=kitReport[b];return`<li class="${how==='yours'?'y':'f'}">${how==='yours'?'✓ Your':'↺ Backup'} ${esc(name)} <small>(${from})</small></li>`}).join('')}
 async function buildKit(){const pieces={};for(const q of QUESTS){if(q.provides&&state.won[q.id])pieces[q.provides.block]={quest:q.id,code:state.won[q.id],setup:setupFor(q,q.tests[0]),exports:q.provides.exports}}
-  const r=await ENGINE.build(JSON.stringify(KIT),JSON.stringify(pieces));kitReport=r&&!r.error?r:{};kitBuilt=true}
-function closeGame(){$('game').hidden=true;$('app').removeAttribute('aria-hidden');gOpen=false}
+  const r=await ENGINE.build(JSON.stringify(KIT),JSON.stringify(pieces));kitReport=r&&!r.error?r:{};kitBuilt=!!r&&!r.error;kitStale=false;renderPieces()}
+function closeGame(){syncBack();$('game').hidden=true;$('app').removeAttribute('aria-hidden');gOpen=false}
 $('gQuit').onclick=closeGame;
-async function gcall(op,args){if(!kitBuilt)await buildKit();const r=await ENGINE.game(op,args);
+async function gcall(op,args){if(!kitBuilt||(kitStale&&op==='new'))await buildKit();const r=await ENGINE.game(op,args);
   if(!r||r.error&&!r.party){gmsgSet(["The game engine hiccupped. Back to the title…"]);setTimeout(openGame,1500);return null}return r}
+$('gRes').onclick=()=>{sfx('coin');$('gTitle').hidden=true;$('gMsg').hidden=false;$('gRow').hidden=false;gmsgSet(G.log);renderParty();renderCmds()};
 $('gNew').onclick=async()=>{sfx('coin');const s=await gcall('new',{seed:Math.floor(Math.random()*1e6)});if(s)startPlay(s)};
 $('gCont').onclick=async()=>{let sv=null;try{sv=localStorage.getItem('python-quest-ember')}catch(e){}if(!sv)return;sfx('coin');await gcall('new',{seed:5});const s=await gcall('load',{save:sv});if(s)startPlay(s)};
 function startPlay(s){$('gTitle').hidden=true;$('gMsg').hidden=false;$('gRow').hidden=false;gLogn=0;applyState(s)}
@@ -601,6 +674,8 @@ function gameLoop(t){if(gOpen)drawGame(t);requestAnimationFrame(gameLoop)}
 /* go */
 icon('bitCv','bit');icon('crownCv','crown');
 if(!QUESTS.some(q=>q.id===state.cur))state.cur='q1';
+// Pick up at the first quest that isn't done, not the one you just finished
+if(state.done.includes(state.cur)){const next=QUESTS.find((q,i)=>i<=state.unlocked&&!state.done.includes(q.id));if(next)state.cur=next.id}
 ENGINE.boot();load();requestAnimationFrame(sceneLoop);requestAnimationFrame(gameLoop);
 window.kgBeforeUpdate=()=>{try{save()}catch(_){}};
 window.__pq={get status(){return ENGINE.status},runQuest,load,state:()=>state,setCur:id=>{state.cur=id;load()},openGame,get G(){return G},gcall,applyState};
@@ -657,7 +732,7 @@ html:not(.kg-can-install) [data-install]{display:none!important}
 // Kralnu Games update check. When you push an update, change the game's version
 // AND version.json to the same new value; players then get a "new version" notice.
 (function(){
-  var NAME="Python Quest",BUILD="2026.11.26",CACHES=["pythonquest-"],CHECK=true;
+  var NAME="Python Quest",BUILD="2026.12.27",CACHES=["pythonquest-"],CHECK=true;
   var path=location.pathname,dir=path.replace(/[^/]*$/,''),last=0,bar=null,busy=false;
   if(/^\?v=\d+$/.test(location.search)){try{history.replaceState(history.state,'',path+location.hash)}catch(e){}}
   function build(){return String(window.kgBuild!=null?window.kgBuild:BUILD)}

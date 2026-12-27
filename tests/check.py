@@ -75,5 +75,10 @@ for name, how in report.items():
 broken = dict(pieces); broken["damage"] = dict(pieces["damage"], code="def damage(:\n")
 r2 = json.loads(harness.pq_build(json.dumps(KIT), json.dumps(broken)))
 if r2["damage"] != "fallback": bad("a broken piece didn't fall back")
+# output sent live while the code runs must match the final output, even when it ends in an error
+live = []
+r = json.loads(harness.pq_run("print('a', 1)\nprint('b')\nprint(1/0)", "", "", live.append))
+if "".join(live) != r["out"] or r["out"] != "a 1\nb\n" or r["error"]["type"] != "ZeroDivisionError":
+    bad(f"live output doesn't match: {live} {r}")
 print(f"\n{len(quests)} quests, {fails} problems")
 sys.exit(1 if fails else 0)

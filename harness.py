@@ -26,9 +26,10 @@ MAX_OUTPUT = 100_000
 
 
 class _Recorder:
-    def __init__(self):
+    def __init__(self, emit=None):
         self.parts = []
         self.size = 0
+        self.emit = emit
 
     def write(self, s):
         s = str(s)
@@ -36,6 +37,8 @@ class _Recorder:
         if self.size > MAX_OUTPUT:
             raise RuntimeError("too much printing")
         self.parts.append(s)
+        if self.emit and s:
+            self.emit(s)
         return len(s)
 
     def flush(self):
@@ -120,8 +123,10 @@ def _error(e, namespace):
     return {"type": type(e).__name__, "msg": msg, "line": line, "hidden": hidden, "maybe": maybe, "stack": stack}
 
 
-def pq_run(code, setup="", after=""):
-    rec = _Recorder()
+def pq_run(code, setup="", after="", emit=None):
+    # emit, if given, is called with each bit of output as it happens, so the
+    # page can show it live (and still has it if the code never finishes).
+    rec = _Recorder(emit)
     saved = (sys.stdout, sys.stderr, builtins.input, os.getcwd())
     work = tempfile.mkdtemp(prefix="quest_")
     error = None
